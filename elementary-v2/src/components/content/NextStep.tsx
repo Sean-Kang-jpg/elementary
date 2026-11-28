@@ -35,7 +35,7 @@ export default function NextStep({ nextStep, slug, compact = false, onNavigate }
         data-next-step-kind={nextStep.kind}
         onClick={(event) => {
           if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-          track('guide_next_step_click', { content_id: slug, face: nextStep.href.includes('face=week') ? 'week' : nextStep.href.includes('face=timeline') ? 'timeline' : undefined })
+          track('guide_next_step_click', { content_id: slug, face: nextStep.href.includes('face=week') ? 'week' : nextStep.href.includes('face=timeline') || nextStep.href.startsWith('/my/plan') ? 'timeline' : undefined })
           markEntry('guides')
           followLink(event, href, onNavigate)
           // The parent's generic content-navigation callback marks `related`.

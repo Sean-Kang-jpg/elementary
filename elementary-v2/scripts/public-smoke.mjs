@@ -316,13 +316,25 @@ const assertHomeAndShellSplit = async () => {
     process.stdout.write('PASS: app paths are not split here (no build served), checked on deploy only\n')
     return home.text
   }
-  for (const appPath of ['/map', '/my', '/favorites', '/timetable', '/admin/etl']) {
+  // SW-26 (2026-11-27) gives /timetable its own static head (approved search/share copy) over the same app root.
+  const timetable = await (await fetch(new URL('/timetable', baseUrl).toString())).text()
+  if (!timetable.includes('<div id="root">') || !timetable.includes('<title>초1 하교 후 우리 집 일정 짜기 | 어디초</title>')) {
+    throw new Error('/timetable does not carry the approved title over the app root')
+  }
+  process.stdout.write('PASS: /timetable carries the approved title and mounts the app\n')
+  // #32: the old 입학까지 address answers with a permanent redirect to /my/plan, which is served the app shell.
+  const legacy = await fetch(new URL('/timetable?face=timeline&item=guide-smoke', baseUrl).toString(), { redirect: 'manual' })
+  if (![301, 308].includes(legacy.status) || !/\/my\/plan\?(.*&)?item=guide-smoke/.test(legacy.headers.get('location') || '')) {
+    throw new Error(`/timetable?face=timeline does not redirect to /my/plan (status ${legacy.status}, ${legacy.headers.get('location')})`)
+  }
+  process.stdout.write('PASS: /timetable?face=timeline redirects to /my/plan and keeps ?item=\n')
+  for (const appPath of ['/map', '/my', '/my/plan', '/favorites', '/admin/etl']) {
     const body = await (await fetch(new URL(appPath, baseUrl).toString())).text()
     if (/rel="canonical"/.test(body) || !body.includes('<div id="root"></div>')) {
       throw new Error(`${appPath} is not served the app shell - it names an address or carries prerendered content`)
     }
   }
-  process.stdout.write('PASS: /map, /my, /favorites, /timetable and /admin/etl are served the app shell, not the home\n')
+  process.stdout.write('PASS: /map, /my, /my/plan, /favorites and /admin/etl are served the app shell, not the home\n')
 
   // The shell is rewritten only to the screens the app has (vercel.json). An address
   // that names nothing must answer 404, not the shell with 200 (docs/seo, soft 404).
@@ -443,11 +455,12 @@ try {
   const profile = { entryYear: new Date().getFullYear() + 1, interest: ['public'], moving: 'none' }
   run(['eval', `localStorage.setItem('wherecho:profile-v1', ${JSON.stringify(JSON.stringify(profile))}); localStorage.removeItem('wherecho:checklist-v1'); localStorage.setItem('wherecho:family-plan-v1', ${JSON.stringify(JSON.stringify(returning))}); 'UX-18 returning family'`], { quiet: true })
   run(['open', new URL('/timetable?face=timeline', baseUrl).toString()])
+  await waitFor("location.pathname === '/my/plan' && !location.search.includes('face=') && document.querySelector('.app-topbar__my[aria-current=page]')", '#32 the old 입학까지 address lands on /my/plan under MY')
   await waitFor("document.querySelector('[data-testid=plan-changes]')?.innerText.includes('스모크 지난 일') && document.querySelector('[data-testid=plan-changes]').innerText.includes('스모크 다가온 일')", 'UX-18 a returning family sees what passed and what came near since the last visit')
   run(['eval', "document.querySelector('[data-testid=plan-changes] .plan-changes__done').click(); 'UX-18 done'"], { quiet: true })
   await waitFor("JSON.parse(localStorage.getItem('wherecho:checklist-v1') || '{}')['smoke-missed'] === true && !document.querySelector('[data-testid=plan-changes]').innerText.includes('스모크 지난 일')", 'UX-18 marking a passed item done records it and drops it from the note')
-  run(['open', new URL('/timetable?face=timeline', baseUrl).toString()])
-  await waitFor("document.querySelector('#timetable-title') && document.querySelector('.plan-faces')", 'UX-18 the plan page reopens')
+  run(['open', new URL('/my/plan', baseUrl).toString()])
+  await waitFor("document.querySelector('#timetable-title')?.textContent === '입학까지' && document.querySelector('.plan-back[href=\"/my\"]') && !document.querySelector('.plan-faces')", 'UX-18 the plan page reopens under MY')
   assertPage("!document.querySelector('[data-testid=plan-changes]')", 'UX-18 the same changes are not announced twice')
   run(['eval', "document.querySelector('.roadmap__leave[aria-label=\"스모크 다가온 일 일정에서 빼기\"]').click(); 'leave pinned'"], { quiet: true })
   await waitFor("document.querySelector('.roadmap__undo') && !JSON.parse(localStorage.getItem('wherecho:family-plan-v1')).pinned.some(p => p.id === 'smoke-near')", 'a pinned item can be taken out of the plan, with undo')
@@ -511,8 +524,8 @@ try {
     await waitFor("location.pathname === '/' && document.querySelector('.worry-item:has([data-testid=add-to-plan-button]) [data-testid=add-to-plan-button]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('.worry-item:has([data-testid=add-to-plan-button]) [data-testid=add-to-plan-button]')?.getAttribute('aria-label').endsWith('우리집 일정에 있어요')", 'C-08 add confirms stored state without opening the card link')
     run(['click', '.app-gnb a[href="/timetable"]'], { quiet: true })
     // C안: 시간표 화면에는 입학까지 탭이 없다. MY와 같은 주소로 같은 앱 안에서 이동한다(분석 기록 유지).
-    run(['eval', "history.pushState({}, '', '/timetable?face=timeline'); dispatchEvent(new PopStateEvent('popstate')); 'C-08 to timeline'"], { quiet: true })
-    await waitFor("location.pathname === '/timetable' && location.search === '?face=timeline' && [...document.querySelectorAll('[aria-labelledby=pinned-plan-title] [data-plan-item]')].some(node => node.dataset.planItem === window.__C08_ITEM__.id && node.querySelector('a')?.getAttribute('href') === window.__C08_ITEM__.href)", 'C-08 the same pinned item and guide appear in the family-plan timeline')
+    run(['eval', "history.pushState({}, '', '/my/plan'); dispatchEvent(new PopStateEvent('popstate')); 'C-08 to timeline'"], { quiet: true })
+    await waitFor("location.pathname === '/my/plan' && [...document.querySelectorAll('[aria-labelledby=pinned-plan-title] [data-plan-item]')].some(node => node.dataset.planItem === window.__C08_ITEM__.id && node.querySelector('a')?.getAttribute('href') === window.__C08_ITEM__.href)", 'C-08 the same pinned item and guide appear in the family-plan timeline')
     assertPage("(() => { const events = (window.__ANALYTICS_LOG__ || []).filter(entry => entry.event === 'plan_item_add'); return events.length === 1 && events[0].params.from === 'home_worry' && events[0].params.item_id === window.__C08_ITEM__.id })()", 'C-08 records one home_worry plan_item_add for the card ID')
     run(['eval', "document.querySelector('.app-topbar__home').click(); 'C-08 home again'"])
     await waitFor("document.querySelector('.worry-item:has([data-testid=add-to-plan-button]) [data-testid=add-to-plan-button]')?.getAttribute('aria-pressed') === 'true'", 'C-08 remounted home reads the saved pin')
@@ -968,24 +981,24 @@ try {
   run(['eval', "const chip = document.querySelectorAll('.year-chip')[2]; sessionStorage.setItem('smoke-year', chip.querySelector('strong').textContent.slice(0, 4)); chip.click(); 'picked the furthest year'"])
   await waitFor(
     "document.querySelector('.hub-profile')?.textContent.includes(sessionStorage.getItem('smoke-year'))"
-    + " && !document.querySelector('.roadmap') && document.querySelector('a.my-plan-link')?.getAttribute('href') === '/timetable?face=timeline'",
+    + " && !document.querySelector('.roadmap') && document.querySelector('a.my-plan-link')?.getAttribute('href') === '/my/plan'",
     'MY keeps the chosen year and points to 우리집 일정 instead of carrying the roadmap',
   )
   run(['eval', "document.querySelector('a.my-plan-link').click(); 'to the plan'"])
   await waitFor(
-    "location.search === '?face=timeline' && document.querySelector('#timetable-title')?.textContent === '우리집 일정'"
-    + " && document.querySelector('.plan-faces a[aria-current=page]')?.textContent === '입학까지'"
-    + " && document.querySelector('.app-gnb__item--active')?.textContent.includes('우리집 일정')"
+    "location.pathname === '/my/plan' && document.querySelector('#timetable-title')?.textContent === '입학까지'"
+    + " && document.querySelector('.app-topbar__my[aria-current=page]') && !document.querySelector('.app-gnb__item--active')"
     + " && document.querySelector('.hub-profile')?.textContent.includes(sessionStorage.getItem('smoke-year'))"
     + " && document.querySelector('.roadmap h2')?.textContent.includes('D-')"
     + " && /챙길 것 \\d+개 중 \\d+개/.test(document.querySelector('.roadmap .plan-progress')?.textContent || '')",
-    '우리집 일정 opens on 입학까지 with the same saved year, the roadmap and its progress',
+    'MY opens 입학까지 at /my/plan with the same saved year, the roadmap and its progress',
   )
-  run(['eval', "document.querySelectorAll('.plan-faces a')[1].click(); 'to the week'"])
+  run(['eval', "document.querySelector('.plan-back').click(); 'back to MY'"])
+  await waitFor("location.pathname === '/my' && document.querySelector('#my-title')", '입학까지 returns to MY')
+  run(['eval', "document.querySelector('.app-gnb__item[href=\"/timetable\"]').click(); 'to the week'"])
   await waitFor(
-    "location.pathname === '/timetable' && document.querySelector('.plan-faces a[aria-current=page]')?.textContent === '우리 아이 한 주'"
-    + " && !document.querySelector('.roadmap')",
-    'the second face is the week timetable',
+    "location.pathname === '/timetable' && document.querySelector('#timetable-title') && !document.querySelector('.plan-faces') && !document.querySelector('.roadmap')",
+    'the 우리집 일정 tab opens the week timetable without the 입학까지 face',
   )
   // 입학 준비 is the public manual: no profile or roadmap, only the stage order and read marks.
   run(['eval', "document.querySelector('.app-gnb__item[href=\"/guide\"]').click(); 'to guides'"])
@@ -1002,7 +1015,7 @@ try {
 
   // MVP 1b. The roadmap follows the profile: private-school steps appear only for
   // a family that says it is considering one, in the months they apply to.
-  run(['open', new URL('/timetable?face=timeline', baseUrl).toString()])
+  run(['open', new URL('/my/plan', baseUrl).toString()])
   await waitFor("document.querySelector('.hub-profile__edit, .my-preparation .year-chip')", 'timeline shows the entry profile')
   run(['eval', "document.querySelector('.hub-profile__edit')?.click(); 'show year choices'"], { quiet: true })
   run(['click', '.my-preparation .year-chip'], { quiet: true })

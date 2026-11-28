@@ -49,6 +49,8 @@ const entryPointOf = (path?: string): EntryPoint => {
   if (path.startsWith('/school/')) return 'school_detail'
   if (path.startsWith('/apt/')) return 'apartment_detail'
   if (path.startsWith('/guide') || path === '/faq') return 'guide'
+  // 입학까지는 #32에서 MY 아래(/my/plan)로 옮겼다. 옮기기 전과 같은 값으로 센다.
+  if (path === '/my/plan') return 'timetable'
   if (path === '/my' || path === '/frontyard' || path === '/timetable') return path.slice(1) as EntryPoint
   return 'nav'
 }

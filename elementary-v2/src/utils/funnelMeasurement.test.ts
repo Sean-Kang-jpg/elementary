@@ -137,3 +137,15 @@ describe('TT-01 question funnel', () => {
     assert.equal(events[0].params.school_id, undefined)
   })
 })
+
+describe('입학까지가 MY 아래로 옮긴 뒤 (#32)', () => {
+  it('keeps the timeline screen record and the entry point it had before the move', () => {
+    const { events, observer } = fixture()
+    const timeline = { face: 'timeline' as const, schoolId: null, schoolReady: false, selectionMethod: 'route' as const }
+    observer.screen(screen('/my'))
+    observer.screen(screen('/my/plan', timeline))
+    observer.screen(screen('/timetable', week(null)))
+    const views = events.filter(e => e.event === 'timetable_view').map(e => [e.params.face, e.params.entry_point])
+    assert.deepEqual(views, [['timeline', 'my'], ['week', 'timetable']])
+  })
+})
