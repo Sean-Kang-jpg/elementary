@@ -172,7 +172,7 @@ for (const file of guideFiles) {
     if (nextStep.description !== undefined && (typeof nextStep.description !== 'string' || !nextStep.description.trim() || [...nextStep.description].length > 120)) {
       problem(file, 'nextStep.description must be nonempty and at most 120 characters')
     }
-    if (nextStep.planItem !== undefined && (nextStep.kind !== 'plan' || nextStep.href !== '/my/plan' || !/^guide-[a-z0-9-]+$/.test(nextStep.planItem?.id ?? '') || typeof nextStep.planItem?.title !== 'string' || !nextStep.planItem.title.trim() || [...nextStep.planItem.title].length > 60)) {
+    if (nextStep.planItem !== undefined && (nextStep.kind !== 'plan' || nextStep.href !== '/guide/plan' || !/^guide-[a-z0-9-]+$/.test(nextStep.planItem?.id ?? '') || typeof nextStep.planItem?.title !== 'string' || !nextStep.planItem.title.trim() || [...nextStep.planItem.title].length > 60)) {
       problem(file, 'nextStep.planItem needs a guide ID and title, and must link to timeline')
     }
   }
@@ -270,18 +270,21 @@ for (const stage of STAGES) {
 // are trying to act.
 
 const slugs = new Set(guides.map((guide) => guide.slug))
+// 입학까지(#32 재설계): 가이드가 아니라 입학 준비 아래의 앱 화면이다. 같은 이름의 가이드를 만들 수 없게 막는다.
+const APP_GUIDE_PATHS = new Set(['plan'])
+for (const slug of APP_GUIDE_PATHS) if (slugs.has(slug)) problem('src/content/guides', `/guide/${slug} is reserved for 입학까지`)
 for (const guide of guides) {
   const href = guide.nextStep?.href
   if (typeof href !== 'string' || !/^\/(?!\/)[^\s\\]*$/.test(href)) continue
   const pathname = href.split(/[?#]/, 1)[0]
   const targetGuide = pathname.match(/^\/guide\/([^/]+)$/)
-  if (targetGuide ? !slugs.has(targetGuide[1]) : !['/map', '/timetable', '/my', '/my/plan', '/guide', '/faq', '/checklist', '/learn', '/'].includes(pathname)) {
+  if (targetGuide ? !slugs.has(targetGuide[1]) && !APP_GUIDE_PATHS.has(targetGuide[1]) : !['/map', '/timetable', '/my', '/guide', '/faq', '/checklist', '/learn', '/'].includes(pathname)) {
     problem(guide.file, `nextStep links to ${href}, which does not exist`)
   }
 }
 const checkLinks = (file, html) => {
   for (const [, slug] of html.matchAll(/href="\/guide\/([^"#?]+)"/g)) {
-    if (!slugs.has(slug)) problem(file, `links to /guide/${slug}, which does not exist`)
+    if (!slugs.has(slug) && !APP_GUIDE_PATHS.has(slug)) problem(file, `links to /guide/${slug}, which does not exist`)
   }
 }
 guides.forEach((guide) => checkLinks(guide.file, guide.html))

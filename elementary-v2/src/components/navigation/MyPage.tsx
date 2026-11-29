@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Building2, CalendarDays, ChevronRight, GraduationCap, Heart, Map, Trash2 } from 'lucide-react'
-import { planPath, VIEW_PATHS } from '../../utils/urlState'
+import { Building2, ChevronRight, GraduationCap, Heart, Map, Trash2 } from 'lucide-react'
+import { VIEW_PATHS } from '../../utils/urlState'
 import type { Profile } from '../../utils/profile'
 import { FavoriteRecord, readFavorites, removeFavorite, subscribeFavorites } from '../../utils/favorites'
 import EntryProfile from '../content/EntryProfile'
@@ -20,9 +20,9 @@ interface MyPageProps {
 /**
  * MY (2026-10-04): what this device keeps about the family - the entry year and
  * preferences, the schools and apartments saved from the map, saved academies.
- * Since UX-26 (2026-11-01) the plan itself - the roadmap to March, checklist
- * progress and the week timetables - lives in 우리집 일정 (`/timetable`), and MY
- * only points there. Nothing here leaves the browser (D1 option A).
+ * The roadmap to March (입학까지) lives under 입학 준비 at `/guide/plan` and the week
+ * timetable in 우리집 일정 (`/timetable`); since #32 (2026-11-29) MY links to neither -
+ * both have their own bottom-menu entry. Nothing here leaves the browser (D1 option A).
  */
 export default function MyPage({ onNavigate, onOpenSaved, entryYear, onEntryYearChange, profile }: MyPageProps) {
   const [saved, setSaved] = useState<FavoriteRecord[]>(readFavorites)
@@ -30,7 +30,6 @@ export default function MyPage({ onNavigate, onOpenSaved, entryYear, onEntryYear
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   useEffect(() => subscribeFavorites(() => setSaved(readFavorites())), [])
-  const plan = planPath('timeline')
 
   return (
     <section className="app-destination app-page content-page" aria-labelledby="my-title">
@@ -38,14 +37,6 @@ export default function MyPage({ onNavigate, onOpenSaved, entryYear, onEntryYear
         <h1 id="my-title">MY</h1>
         <p className="content-page__lead">우리 집 설정과 관심 학교·아파트·학원을 모아 둬요.</p>
         <EntryProfile entryYear={entryYear} profile={profile} onEntryYearChange={onEntryYearChange} />
-        <a href={plan} onClick={(event) => followLink(event, plan, onNavigate)} className="content-list__item content-list__item--card my-plan-link">
-          <span className="home-link__icon home-link__icon--sage"><CalendarDays size={19} aria-hidden="true" /></span>
-          <span className="min-w-0 flex-1">
-            <strong>우리집 일정</strong>
-            <small>입학까지 할 일, 체크리스트, 우리 아이 한 주 시간표는 우리집 일정에 있어요</small>
-          </span>
-          <ChevronRight size={18} aria-hidden="true" />
-        </a>
         <MySavedAcademies onNavigate={onNavigate} />
 
         <div className="hub-guides-head">

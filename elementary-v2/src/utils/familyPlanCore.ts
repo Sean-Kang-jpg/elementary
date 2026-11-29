@@ -7,18 +7,24 @@ export type PlanSource = 'home' | 'guide' | 'home_worry' | 'school_detail' | 'ap
 /** 우리집 일정의 두 면. */
 export type PlanFace = 'timeline' | 'week'
 
-/** 입학까지(#32, 2026-11-29): MY 아래로 옮겼다. 옛 주소 `/timetable?face=timeline`은 서버(vercel.json)와 앱이 이리로 보낸다. */
-export const PLAN_TIMELINE_PATH = '/my/plan'
+/**
+ * 입학까지(#32 재설계, 2026-11-29): 입학 준비 아래 화면이다. 들어오는 길은 입학 준비 메뉴 안(목록·가이드)뿐이고,
+ * 옛 주소 `/timetable?face=timeline`과 잠시 쓴 `/my/plan`은 서버(vercel.json)와 앱이 이리로 보낸다.
+ */
+export const PLAN_TIMELINE_PATH = '/guide/plan'
+/** 2026-11-29 하루 동안 쓴 MY 아래 주소(PR #16). */
+export const SHORT_LIVED_PLAN_PATH = '/my/plan'
 
 /** 옛 입학까지 주소인가. 학교가 붙은 주소는 한 주 면이라 옮기지 않는다. */
 export const isLegacyTimelinePath = (pathname: string, search: string): boolean => {
+  if (pathname === SHORT_LIVED_PLAN_PATH) return true
   const query = new URLSearchParams(search)
   return pathname === '/timetable' && query.get('face') === 'timeline' && !query.get('school')
 }
 
 /**
  * 옛 주소를 새 주소로. 다른 질의(`?item=` 등)는 그대로 둔다. 옮길 주소가 아니면 null.
- * Vercel 308은 원래 질의를 붙여 보내므로 `/my/plan?face=timeline`으로 도착한다 — 남은 `face`도 지운다.
+ * Vercel 308은 원래 질의를 붙여 보내므로 `/guide/plan?face=timeline`으로 도착한다 — 남은 `face`도 지운다.
  */
 export const legacyPlanTarget = (pathname: string, search: string): string | null => {
   const leftover = pathname === PLAN_TIMELINE_PATH && new URLSearchParams(search).has('face')

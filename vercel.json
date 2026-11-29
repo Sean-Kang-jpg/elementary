@@ -14,7 +14,12 @@
       "source": "/timetable",
       "has": [{ "type": "query", "key": "face", "value": "timeline" }],
       "missing": [{ "type": "query", "key": "school" }],
-      "destination": "/my/plan",
+      "destination": "/guide/plan",
+      "permanent": true
+    },
+    {
+      "source": "/my/plan",
+      "destination": "/guide/plan",
       "permanent": true
     }
   ],
@@ -40,6 +45,10 @@
       "destination": "/guide/index.html"
     },
     {
+      "source": "/guide/plan",
+      "destination": "/app.html"
+    },
+    {
       "source": "/guide/:slug",
       "destination": "/guide/:slug/index.html"
     },
@@ -61,10 +70,6 @@
     },
     {
       "source": "/(map|news|my|favorites|privacy|timetable|frontyard)",
-      "destination": "/app.html"
-    },
-    {
-      "source": "/my/plan",
       "destination": "/app.html"
     },
     {
