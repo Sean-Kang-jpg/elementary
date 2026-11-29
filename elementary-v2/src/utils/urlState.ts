@@ -7,7 +7,7 @@ export { isLegacyTimelinePath, legacyPlanTarget, PLAN_TIMELINE_PATH } from './fa
  * 주소와 화면을 잇는다.
  *
  * 화면: 홈(`/`), 지도(`/map`과 상세), 가이드(`/guide`, `/guide/{slug}`), FAQ, 학습 준비(`/learn`, `/learn/{slug}`), 소식,
- * MY(`/my`, 옛 주소 `/favorites`), 입학까지(`/my/plan`, 옛 주소 `/timetable?face=timeline`), 우리집 일정(`/timetable?school=B…`), 학교앞마당(`/frontyard?school=B…`),
+ * MY(`/my`, 옛 주소 `/favorites`), 입학까지(`/guide/plan`, 옛 주소 `/timetable?face=timeline`·`/my/plan`), 우리집 일정(`/timetable?school=B…`), 학교앞마당(`/frontyard?school=B…`),
  * 개인정보처리방침, 지역 허브(`/area`, `/area/서울`,
  * `/area/서울/강남구`). 지도 쪽에서는
  * 여전히 주소가 선택을 비춘다 — `/map`, `/school/…`, `/apt/…`는 같은 지도 위에서
@@ -76,7 +76,7 @@ export const timetablePath = (schoolId?: string | null): string =>
 
 
 /**
- * 우리집 일정의 한 면(UX-26). 한 주는 `/timetable?face=week`, 입학까지는 MY 아래 `/my/plan`이다.
+ * 우리집 일정의 한 면(UX-26). 한 주는 `/timetable?face=week`, 입학까지는 입학 준비 아래 `/guide/plan`이다.
  * 내부 경로 종류는 둘 다 `timetable`이다 — 같은 화면 부품과 측정(`timetable_view`의 face)을 쓴다.
  * 면이 없는 `/timetable`은 화면이 고른다(TimetablePage). 학교가 있으면 언제나 한 주 면이다.
  */
@@ -194,7 +194,8 @@ export const parseRoute = (pathname: string, search = ''): Route => {
   if (segments.length !== 2) return { kind: 'home' }
 
   const [prefix, slug] = segments
-  if (prefix === 'my' && slug === 'plan') return { kind: 'timetable', schoolId: null, face: 'timeline' }
+  // 입학까지는 가이드가 아니라 입학 준비 아래의 앱 화면이다(#32). 옛 MY 주소도 같은 화면으로 읽는다.
+  if ((prefix === 'guide' || prefix === 'my') && slug === 'plan') return { kind: 'timetable', schoolId: null, face: 'timeline' }
   // 가이드 주소는 장식 없이 slug 그대로다. 모르는 slug는 가이드 화면이 목록으로 받는다.
   if (prefix === 'guide') return { kind: 'guide', slug: safeDecode(slug) }
   if (prefix === 'learn') return { kind: 'learn', slug: safeDecode(slug) }

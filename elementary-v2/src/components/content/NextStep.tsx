@@ -25,7 +25,7 @@ export default function NextStep({ nextStep, slug, compact = false, onNavigate }
           onClick={() => {
             const saved = addToPlan({ id: item.id, title: item.title, href: `/guide/${slug}`, when: { kind: 'anytime' } }, { from: 'guide', contentId: slug })
             setFailed(!saved)
-          }}>{inPlan ? '우리집 일정에 담았어요' : '이 할 일을 우리집 일정에 담기'}</button>
+          }}>{inPlan ? '입학까지 할 일에 담았어요' : '이 할 일을 입학까지 할 일에 담기'}</button>
         <p className="my-help" role="status">{failed ? '저장하지 못했어요. 다시 눌러 주세요.' : inPlan ? '입학까지의 ‘언제든’ 목록에서 확인하고, 끝내면 체크하세요.' : '날짜 없는 할 일로 이 기기에 저장돼요. 입학연도나 관심 학교는 바뀌지 않아요.'}</p>
       </>}
       <a
@@ -35,7 +35,7 @@ export default function NextStep({ nextStep, slug, compact = false, onNavigate }
         data-next-step-kind={nextStep.kind}
         onClick={(event) => {
           if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-          track('guide_next_step_click', { content_id: slug, face: nextStep.href.includes('face=week') ? 'week' : nextStep.href.includes('face=timeline') || nextStep.href.startsWith('/my/plan') ? 'timeline' : undefined })
+          track('guide_next_step_click', { content_id: slug, face: nextStep.href.includes('face=week') ? 'week' : nextStep.href.includes('face=timeline') || nextStep.href.startsWith('/guide/plan') ? 'timeline' : undefined })
           markEntry('guides')
           followLink(event, href, onNavigate)
           // The parent's generic content-navigation callback marks `related`.
