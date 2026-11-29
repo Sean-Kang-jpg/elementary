@@ -650,6 +650,7 @@ const TITLES: Record<AppView, string> = {
 const EtlMonitoringPage = lazy(() => import('./components/admin/EtlMonitoringPage'))
 const SocialAdminPage = lazy(() => import('./components/admin/SocialAdminPage'))
 const PartnerPage = lazy(() => import('./components/partner/PartnerPage'))
+const PartnerAdminPage = lazy(() => import('./components/admin/PartnerAdminPage'))
 
 function App() {
   const isMonitoringRoute = window.location.pathname === '/admin/etl'
@@ -657,6 +658,9 @@ function App() {
 
   if (window.location.pathname === '/partner' || window.location.pathname === '/partner/') {
     return <Suspense fallback={<main className="etl-center-state">불러오는 중</main>}><PartnerPage /></Suspense>
+  }
+  if (window.location.pathname === '/admin/partner') {
+    return <Suspense fallback={<main className="etl-center-state">불러오는 중</main>}><PartnerAdminPage /></Suspense>
   }
   if (window.location.pathname === '/admin/social') {
     return <Suspense fallback={<main className="etl-center-state">불러오는 중</main>}><SocialAdminPage /></Suspense>

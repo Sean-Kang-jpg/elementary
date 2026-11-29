@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { captchaOptions } from '../../lib/voter'
 import { isEtlAdmin, loadEtlMonitoringData } from '../../services/monitoringService'
 import type { EtlMonitoringData, EtlRun, EtlSchedule } from '../../types/monitoring'
+import AdminTabs from './AdminTabs'
 import './etlMonitoring.css'
 
 type AccessState = 'loading' | 'signed-out' | 'forbidden' | 'ready'
@@ -134,6 +135,7 @@ function Dashboard({ data, onRefresh, onSignOut, refreshing }: {
         <div>
           <p>Elementary Data Operations</p>
           <h1>ETL 모니터링</h1>
+          <AdminTabs />
         </div>
         <div className="etl-topbar-actions">
           <span className="etl-live"><i />{formatDateTime(data.fetchedAt.toISOString())} 갱신</span>

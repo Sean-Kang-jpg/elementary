@@ -1,4 +1,4 @@
-import { CalendarPlus } from 'lucide-react'
+import { Bus, CalendarPlus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AcademyAddress } from '../../types'
 import { getAcademyCategory, getInstitutionCategories } from '../../utils/academyCategories'
@@ -8,6 +8,35 @@ import { track } from '../../utils/analytics'
 import AcademyTimetableForm from '../map/AcademyTimetableForm'
 import { followLink } from '../content/contentLinks'
 import { NAVER_TITLE, naverMapSearchUrl } from '../../utils/naverMapLink'
+import { getPartnerProfiles, type PartnerProfile } from '../../services/partnerService'
+import { PARTNER_BADGE, PARTNER_BADGE_TITLE, TRANSPORT_LABEL, confirmedLabel, gradeLine, sessionsLine, stopsLines } from '../../utils/partner/display'
+
+/**
+ * 학원 제공 · 어디초 확인 정보(SQL 45)를 공개자료 목록에 키로 붙인다. 공개 목록에 없는 학원(other:)과 800m 밖이지만
+ * 셔틀이 이 학교에 오는 학원은 주소 한 줄로 덧붙인다.
+ */
+const withPartners = (academies: AcademyAddress[], profiles: PartnerProfile[]): AcademyAddress[] => {
+  if (!profiles.length) return academies
+  const byKey = new Map(profiles.map((profile) => [profile.provider_key, profile]))
+  const signal = (profile: PartnerProfile) => ({ servesSchool: profile.serves_school, hasClasses: profile.programs.length > 0 })
+  const known = new Set<string>()
+  const decorated = academies.map((address) => ({
+    ...address,
+    institutions: address.institutions.map((institution) => {
+      const profile = institution.key ? byKey.get(institution.key) : undefined
+      if (!profile) return institution
+      known.add(profile.provider_key)
+      return { ...institution, partner: signal(profile) }
+    }),
+  }))
+  const extra = profiles.filter((profile) => !known.has(profile.provider_key)).map((profile) => ({
+    address_id: `partner:${profile.provider_key}`, region: '', district: '', latitude: 0, longitude: 0,
+    institution_count: 1, institution_type_counts: {}, realm_counts: {},
+    straight_distance_m: profile.distance_m ?? Number.POSITIVE_INFINITY,
+    institutions: [{ name: profile.name, type: profile.realm ?? '학원', realm: profile.realm ?? undefined, key: profile.provider_key, partner: signal(profile) }],
+  })) as unknown as AcademyAddress[]
+  return [...decorated, ...extra]
+}
 
 /**
  * 학교 주변 기관 목록(ACADEMY_SIGNALS_PLAN.md 7절 S1). 순서는 utils/providerRanking.ts(5절 규칙)이고,
@@ -46,9 +75,17 @@ export default function NearbyProviderList({ academies, schoolId, onNavigate }: 
   const [shown, setShown] = useState(PAGE)
   const [adding, setAdding] = useState<string | null>(null)
   const [done, setDone] = useState<{ id: string; message: string; path?: string } | null>(null)
+  const [profiles, setProfiles] = useState<PartnerProfile[]>([])
+  useEffect(() => {
+    let active = true
+    setProfiles([])
+    void getPartnerProfiles(schoolId).then((rows) => { if (active) setProfiles(rows) })
+    return () => { active = false }
+  }, [schoolId])
+  const profileByKey = useMemo(() => new Map(profiles.map((profile) => [profile.provider_key, profile])), [profiles])
   const ranked = useMemo(
-    () => rankProviders(academies, (institution) => getInstitutionCategories(institution).map(({ key }) => key)),
-    [academies],
+    () => rankProviders(withPartners(academies, profiles), (institution) => getInstitutionCategories(institution).map(({ key }) => key)),
+    [academies, profiles],
   )
   const rows = useMemo(() => (category ? ranked.filter((row) => row.categories.includes(category)) : ranked), [ranked, category])
   const districts = useMemo(() => new Map(academies.map((address) => [address.address_id, address.district])), [academies])
@@ -62,6 +99,7 @@ export default function NearbyProviderList({ academies, schoolId, onNavigate }: 
       school_id: schoolId, providers: ranked.length,
       elementary: ranked.filter((row) => row.badges.includes('elementary')).length,
       shuttle: ranked.filter((row) => row.badges.includes('shuttle')).length,
+      partner: ranked.filter((row) => row.institution.partner).length,
     })
   }, [ranked, schoolId])
 
@@ -72,7 +110,7 @@ export default function NearbyProviderList({ academies, schoolId, onNavigate }: 
     <section aria-labelledby="nearby-providers-title" className="space-y-2" data-testid="nearby-provider-list">
       <h3 id="nearby-providers-title" className="font-semibold text-gray-950">주변 기관 <span className="text-xs font-normal text-gray-500">· {rows.length.toLocaleString()}곳</span></h3>
       <p className="text-[11px] leading-4 text-gray-500">
-        초등 과정 등록, 통학차량 등록·체육시설 순으로 먼저 보이고 같은 단계 안에서는 가까운 곳부터예요. 표시는 공개자료에서 확인한 것이라
+        학원이 알려 주고 어디초가 확인한 셔틀·초1 반, 초등 과정 등록, 통학차량 등록·체육시설 순으로 먼저 보이고 같은 단계 안에서는 가까운 곳부터예요. 표시는 공개자료에서 확인한 것이라
         1학년 반이 있는지, 우리 학교로 셔틀이 오는지는 기관에 확인하세요. '네이버 지도에서 찾기'로 업체가 올린 차량·시간 정보를 볼 수 있어요(네이버에 없거나 이름이 다른 곳도 있어요). 태권도장·수영 등 체육시설은 차량 공개자료가 없어 통학차량을 표시하지 못해요.
       </p>
       {category && (
@@ -87,6 +125,8 @@ export default function NearbyProviderList({ academies, schoolId, onNavigate }: 
         {rows.slice(0, shown).map((row, index) => {
           const rowId = id(row)
           const categories = getInstitutionCategories(row.institution)
+          const profile = row.institution.key ? profileByKey.get(row.institution.key) : undefined
+          const firstClass = profile?.programs[0]
           return (
             <li key={rowId} className="space-y-1 px-3 py-2.5" data-rank={row.rank}>
               <div className="flex items-start gap-2">
@@ -109,6 +149,18 @@ export default function NearbyProviderList({ academies, schoolId, onNavigate }: 
                   <CalendarPlus size={18} aria-hidden="true" />
                 </button>
               </div>
+              {profile && (
+                <div className="space-y-0.5 rounded-md bg-emerald-50 px-2 py-1.5 text-xs text-gray-800" data-testid="partner-info">
+                  <p title={PARTNER_BADGE_TITLE} className="font-semibold text-emerald-800">✔ {PARTNER_BADGE} · {confirmedLabel(profile.confirmed_on)}</p>
+                  {!profile.programs.length && <p className="text-gray-600">초1 반은 없어요</p>}
+                  {profile.programs.map((program) => <p key={program.program_id}>{program.title} <span className="text-gray-600">{sessionsLine(program.sessions)}</span></p>)}
+                  {profile.transport && profile.transport.mode !== 'none' && stopsLines(profile.transport.stops, schoolId).map((line) => (
+                    <p key={line} className="flex items-center gap-1"><Bus size={13} aria-hidden="true" /><span className="sr-only">{TRANSPORT_LABEL[profile.transport!.mode]}</span>{line}</p>
+                  ))}
+                  {profile.transport?.mode === 'none' && <p className="text-gray-600">셔틀 없음</p>}
+                  {gradeLine(profile.grade_min, profile.grade_max) && <p className="text-gray-600">대상 {gradeLine(profile.grade_min, profile.grade_max)}</p>}
+                </div>
+              )}
               <div className="flex flex-wrap gap-1">
                 {row.badges.map((badge) => (
                   <span key={badge} title={BADGES[badge].title} className={`rounded-full border px-2 py-0.5 text-xs ${BADGES[badge].className}`}>{BADGES[badge].label}</span>
@@ -124,6 +176,10 @@ export default function NearbyProviderList({ academies, schoolId, onNavigate }: 
               {adding === rowId && (
                 <AcademyTimetableForm label={`${categories[0]?.label ?? '학원'} · ${row.institution.name}`}
                   providerKey={row.institution.key} onNavigate={onNavigate}
+                  preset={firstClass && firstClass.sessions.length ? {
+                    weekdays: [...new Set(firstClass.sessions.filter((item) => item.start === firstClass.sessions[0].start).map((item) => item.weekday))],
+                    start: firstClass.sessions[0].start, end: firstClass.sessions[0].end, title: firstClass.title,
+                  } : undefined}
                   onDone={(message, path) => {
                     setAdding(null)
                     setDone({ id: rowId, message, path })

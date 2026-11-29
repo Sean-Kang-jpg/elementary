@@ -96,3 +96,17 @@ test('instagram accepts a handle or a profile address', () => {
   assert.equal(normalizeInstagram('@farmers_eng'), 'farmers_eng')
   assert.equal(normalizeInstagram('https://www.instagram.com/farmers.eng/?hl=ko'), 'farmers.eng')
 })
+
+test('parent display lines group days by time and put this school first', async () => {
+  const { confirmedLabel, gradeLine, sessionsLine, stopsLines } = await import('./display.ts')
+  assert.equal(confirmedLabel('2026-11-28'), '11월 28일 확인')
+  assert.equal(sessionsLine([{ weekday: 3, start: '14:00', end: '15:00' }, { weekday: 1, start: '14:00', end: '15:00' },
+    { weekday: 2, start: '15:30', end: '16:30' }]), '월·수 14:00~15:00 · 화 15:30~16:30')
+  assert.deepEqual(stopsLines([
+    { school_id: 'S2', school_name: '매봉초등학교', weekday: 1, time: '15:10' },
+    { school_id: 'S1', school_name: '용인심곡초등학교', weekday: 3, time: '13:10' },
+    { school_id: 'S1', school_name: '용인심곡초등학교', weekday: 1, time: '13:45' },
+    { school_id: 'S1', school_name: '용인심곡초등학교', weekday: 2, time: '13:45' },
+  ], 'S1'), ['용인심곡초 앞 월·화 13:45, 수 13:10', '매봉초 앞 월 15:10'])
+  assert.equal(gradeLine(0, 3), '7세~초3')
+})
