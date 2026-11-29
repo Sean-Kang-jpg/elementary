@@ -10,7 +10,13 @@
 .home-action--primary .home-action__label { background: #c94f3a; color: #fff; }
 .home-action:active { transform: translateY(1px); }
 /* 강조는 지금 보이는 미리보기 쪽 버튼으로 옮겨 간다(HomePage.tsx homeActionClass). */
-.home-action, .home-action__label { transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease; }
+.home-action, .home-action__label { transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
+/* 마우스 hover 표시(운영엔 :hover 규칙이 없었다). 터치 기기는 hover가 남아 붙지 않게 (hover: hover)에서만. */
+@media (hover: hover) {
+  .home-action:hover { border-color: #c94f3a; box-shadow: 0 6px 16px rgba(120, 70, 40, 0.14); transform: translateY(-1px); }
+  .home-action--primary:hover .home-action__label { background: #b4432f; }
+  .home-action:hover:active { transform: translateY(1px); }
+}
 @media (prefers-reduced-motion: reduce) { .home-action, .home-action__label { transition: none; } }
 
 .home-art { position: relative; display: block; height: 92px; background: #fbf7f2; }
