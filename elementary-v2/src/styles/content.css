@@ -3070,3 +3070,7 @@ dialog.my-entry-sheet > a.my-button { display: flex; align-items: center; justif
   .school-checks { padding: 12px; }
   .school-checks__cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 }
+/* 입학까지는 MY 아래(#32): 탭 대신 MY로 돌아가는 링크 */
+.plan-head--my { display: grid; gap: 2px; margin-bottom: 10px; }
+.plan-back { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; color: var(--warm-muted); font-size: 14px; font-weight: 700; text-decoration: none; }
+.plan-back:focus-visible { outline: 2px solid var(--warm-accent-strong); outline-offset: 1px; }

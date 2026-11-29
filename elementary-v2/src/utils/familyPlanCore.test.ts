@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { daysSince, daysUntil, describeProgress, dueBadge, groupTimeline, mergeTimeline, nextDateOf, planChangesSince, validPinned, type PinnedItem, type RoadmapViewLike, type TimelineEntry } from './familyPlanCore.ts'
+import { PLAN_TIMELINE_PATH, isLegacyTimelinePath, legacyPlanTarget, daysSince, daysUntil, describeProgress, dueBadge, groupTimeline, mergeTimeline, nextDateOf, planChangesSince, validPinned, type PinnedItem, type RoadmapViewLike, type TimelineEntry } from './familyPlanCore.ts'
 
 const pin = (id: string, when: PinnedItem['when']): PinnedItem => ({ id, title: id, href: `/guide/${id}`, when, addedAt: '2026-11-01T00:00:00.000Z' })
 
@@ -151,5 +151,17 @@ describe('planChangesSince (UX-18)', () => {
     const done = entries.map((e) => e.id === 'apply' ? { ...e, done: true } : e)
     const changes = planChangesSince(done, new Date(2026, 10, 1).toISOString(), new Date(2026, 10, 10))!
     assert.deepEqual(changes.missed, [])
+  })
+})
+
+describe('입학까지 주소 (#32)', () => {
+  it('moves only the timeline face of /timetable to /my/plan and keeps other queries', () => {
+    assert.equal(PLAN_TIMELINE_PATH, '/my/plan')
+    assert.equal(legacyPlanTarget('/timetable', '?face=timeline'), '/my/plan')
+    assert.equal(legacyPlanTarget('/timetable', '?face=timeline&item=guide-x'), '/my/plan?item=guide-x')
+    assert.equal(legacyPlanTarget('/timetable', '?face=week'), null)
+    assert.equal(legacyPlanTarget('/timetable', '?face=timeline&school=B000002016'), null)
+    assert.equal(legacyPlanTarget('/my/plan', ''), null)
+    assert.equal(isLegacyTimelinePath('/timetable', ''), false)
   })
 })

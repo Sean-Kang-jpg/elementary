@@ -1,6 +1,6 @@
 ---
 slug: private-national
-nextStep: {"label":"입학 준비 일정 열기","href":"/timetable?face=timeline","kind":"plan","description":"지원한 학교의 추첨·등록 공지를 확인할 일을 담아 두세요. 학교별 마감 날짜는 모집요강에서 확인하세요.","planItem":{"id":"guide-private-national-followup","title":"지원한 학교의 추첨·등록 공지 확인하기"}}
+nextStep: {"label":"입학 준비 일정 열기","href":"/my/plan","kind":"plan","description":"지원한 학교의 추첨·등록 공지를 확인할 일을 담아 두세요. 학교별 마감 날짜는 모집요강에서 확인하세요.","planItem":{"id":"guide-private-national-followup","title":"지원한 학교의 추첨·등록 공지 확인하기"}}
 title: 사립초·국립초 지원, 2027학년도 일정과 준비 방법
 description: 2027학년도 서울 사립초 접수 일정과 경기·인천·국립초의 학교별 모집 안내입니다. 원서 마감과 추첨 후 등록 기한을 확인하세요.
 order: 22
@@ -44,7 +44,7 @@ sources:
 
 2027학년도 서울 사립초는 **11월 6일 오전 9시부터 11월 11일 오후 4시 30분까지** 원서를 받는다고 보도됐습니다. 지원은 한 아이당 최대 3곳으로 안내됐습니다. 접수 전에 [서울 사립초 입학포털](https://www.kspesa.com/)에서 올해 추첨일과 등록 마감 시각까지 확인하세요.
 
-등록 기간은 원서 접수 기간과 따로 잡힙니다. 대기 순번을 받으면 학교가 어떤 방식으로 연락하는지도 알아두세요. [우리집 입학 일정 열기](/timetable?face=timeline)
+등록 기간은 원서 접수 기간과 따로 잡힙니다. 대기 순번을 받으면 학교가 어떤 방식으로 연락하는지도 알아두세요. [우리집 입학 일정 열기](/my/plan)
 
 ## 경기·인천은 학교별로 접수
 

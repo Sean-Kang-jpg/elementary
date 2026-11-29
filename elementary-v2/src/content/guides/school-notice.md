@@ -31,7 +31,7 @@ sources:
     url: https://www.gov.kr/portal/service/serviceInfo/134200005008
 ---
 
-예비소집 날짜와 시간이 보이면 적어두세요. 아이와 함께 가기 어렵다면 [예비소집 안내](/guide/preliminary-call)를 보고 배정 학교에 미리 연락하세요. [우리집 입학 일정 열기](/timetable?face=timeline)
+예비소집 날짜와 시간이 보이면 적어두세요. 아이와 함께 가기 어렵다면 [예비소집 안내](/guide/preliminary-call)를 보고 배정 학교에 미리 연락하세요. [우리집 입학 일정 열기](/my/plan)
 
 ## 통지서는 언제, 어떻게 오나요?
 
