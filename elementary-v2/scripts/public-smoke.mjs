@@ -328,6 +328,8 @@ const assertHomeAndShellSplit = async () => {
     throw new Error(`/timetable?face=timeline does not redirect to /my/plan (status ${legacy.status}, ${legacy.headers.get('location')})`)
   }
   process.stdout.write('PASS: /timetable?face=timeline redirects to /my/plan and keeps ?item=\n')
+  // Vercel keeps the original query on the redirect, so the app drops the leftover face itself.
+
   for (const appPath of ['/map', '/my', '/my/plan', '/favorites', '/admin/etl']) {
     const body = await (await fetch(new URL(appPath, baseUrl).toString())).text()
     if (/rel="canonical"/.test(body) || !body.includes('<div id="root"></div>')) {

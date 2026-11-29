@@ -162,6 +162,10 @@ describe('입학까지 주소 (#32)', () => {
     assert.equal(legacyPlanTarget('/timetable', '?face=week'), null)
     assert.equal(legacyPlanTarget('/timetable', '?face=timeline&school=B000002016'), null)
     assert.equal(legacyPlanTarget('/my/plan', ''), null)
+    assert.equal(legacyPlanTarget('/my/plan', '?item=guide-x'), null)
+    // Vercel's 308 carries the original query: /my/plan?face=timeline&item=… must lose the face.
+    assert.equal(legacyPlanTarget('/my/plan', '?face=timeline&item=guide-x'), '/my/plan?item=guide-x')
+    assert.equal(legacyPlanTarget('/my/plan', '?face=timeline'), '/my/plan')
     assert.equal(isLegacyTimelinePath('/timetable', ''), false)
   })
 })
