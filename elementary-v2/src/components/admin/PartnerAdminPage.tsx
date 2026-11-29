@@ -9,6 +9,10 @@ import {
 import { ROLE_LABELS } from '../../utils/partner/payload'
 import { TRANSPORT_LABEL, gradeLine, sessionsLine, stopsLines } from '../../utils/partner/display'
 import AdminTabs from './AdminTabs'
+import PartnerLinkTools from './PartnerLinkTools'
+import SchoolSearch from '../search/SchoolNameSearch'
+import { getAcademiesNearSchool } from '../../services/dataService'
+import type { AcademyAddress } from '../../types'
 import { SignIn } from './EtlMonitoringPage'
 import './etlMonitoring.css'
 import './partnerAdmin.css'
@@ -98,6 +102,8 @@ export default function PartnerAdminPage() {
         ‘학원 제공 · 어디초 확인 · 확인일’로 보입니다. 연락처는 처리 1년 뒤 지워집니다.</p>
       {error && <p className="social-admin__error" role="alert">{error}</p>}
 
+      <LinkMaker />
+
       <div className="partner-admin__filters" role="group" aria-label="상태">
         {(['pending', 'contacted', 'published', 'rejected', 'all'] as const).map((status) => (
           <button key={status} type="button" aria-pressed={filter === status} onClick={() => setFilter(status)}>
@@ -168,6 +174,8 @@ function SubmissionCard({ row, names, onChanged, onError }: {
         {payload.note && <><dt>남긴 말</dt><dd>{payload.note}</dd></>}
       </dl>
 
+      {row.provider_key && <PartnerLinkTools academy={row.provider_key} school={payload.school_id} name={row.provider_name} />}
+
       <label className="partner-admin__note">운영 메모 (통화 내용, 1000자)
         <textarea value={note} maxLength={1000} rows={2} onChange={(event) => setNote(event.target.value)} />
       </label>
@@ -221,5 +229,44 @@ function SubmissionCard({ row, names, onChanged, onError }: {
         </ol>
       )}
     </article>
+  )
+}
+
+/** 아직 제출하지 않은 학원에 보낼 링크·QR: 학교를 고르고 주변 학원을 고른다(기획 3-0 '운영자가 먼저 연락'). */
+function LinkMaker() {
+  const [open, setOpen] = useState(false)
+  const [school, setSchool] = useState<{ id: string; name: string } | null>(null)
+  const [academies, setAcademies] = useState<AcademyAddress[] | null>(null)
+  const [query, setQuery] = useState('')
+  const [academy, setAcademy] = useState<{ key: string; name: string } | null>(null)
+  const pickSchool = (id: string, name: string) => {
+    setSchool({ id, name }); setAcademy(null); setAcademies(null)
+    getAcademiesNearSchool(id).then(setAcademies).catch(() => setAcademies([]))
+  }
+  const seen = new Set<string>()
+  const rows = (academies ?? []).flatMap((address) => address.institutions)
+    .filter((item) => item.key && /^(neis|dojo):/.test(item.key) && item.name.includes(query.trim()))
+    .filter((item) => (seen.has(item.key!) ? false : (seen.add(item.key!), true)))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko')).slice(0, 40)
+  return (
+    <details className="partner-admin__maker" open={open} onToggle={(event) => setOpen((event.target as HTMLDetailsElement).open)}>
+      <summary>학원에 보낼 링크·QR 만들기</summary>
+      {!school ? <SchoolSearch onPick={(id, item) => pickSchool(id, item.school_name)} placeholder="학원 근처 초등학교" />
+        : <p>{school.name} 주변 <button type="button" onClick={() => { setSchool(null); setAcademy(null) }}>학교 바꾸기</button></p>}
+      {school && !academy && (
+        <>
+          <input value={query} placeholder="학원 이름 일부" onChange={(event) => setQuery(event.target.value)} />
+          {academies === null ? <p>불러오는 중</p> : (
+            <ul>{rows.map((item) => <li key={item.key}><button type="button" onClick={() => setAcademy({ key: item.key!, name: item.name })}>{item.name} <small>{item.type}</small></button></li>)}</ul>
+          )}
+        </>
+      )}
+      {school && (
+        <>
+          {academy && <p><b>{academy.name}</b> <button type="button" onClick={() => setAcademy(null)}>다시 고르기</button></p>}
+          <PartnerLinkTools academy={academy?.key} school={school.id} name={academy?.name} />
+        </>
+      )}
+    </details>
   )
 }

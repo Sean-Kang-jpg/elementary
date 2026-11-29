@@ -3,8 +3,9 @@ import { ArrowLeft, Check, Plus, X } from 'lucide-react'
 import SchoolSearch from '../search/SchoolNameSearch'
 import ClassGrid from './ClassGrid'
 import { getAcademiesNearSchool } from '../../services/dataService'
-import { PartnerSubmitError, submitPartnerInfo } from '../../services/partnerService'
-import { initAnalytics, track } from '../../utils/analytics'
+import { PartnerSubmitError, schoolNames, submitPartnerInfo } from '../../services/partnerService'
+import { initAnalytics, track, trackPageView } from '../../utils/analytics'
+import { readPartnerParams } from '../../utils/partner/links'
 import { displaySchoolName } from '../../utils/schoolName'
 import { PARTNER_WEEKDAYS, WEEKDAY_LABELS } from '../../utils/partner/grid'
 import {
@@ -26,6 +27,9 @@ const TRANSPORT_OPTIONS: Array<{ value: TransportMode; label: string }> = [
   { value: 'walk_escort', label: '선생님이 걸어서 데리러 가요' },
   { value: 'none', label: '아니요, 아이가 직접 와요' },
 ]
+
+// 개발 모드 StrictMode의 두 번 마운트에서도 진입 이벤트는 한 번만
+let viewTracked = false
 
 /**
  * /partner — 학원 정보 입력 1차(강비서 #39, 2026-11-29 대표님 결정). 로그인 없이 받고, 남긴 연락처로 운영자가
@@ -49,9 +53,30 @@ export default function PartnerPage() {
     robots.name = 'robots'
     robots.content = 'noindex'
     document.head.appendChild(robots)
+    const link = readPartnerParams(window.location.search)
     initAnalytics()
-    track('partner_view', { entry: new URLSearchParams(window.location.search).get('from') ?? 'direct' })
-    return () => robots.remove()
+    if (!viewTracked) {
+      viewTracked = true
+      // page_view가 주소(utm_* 포함)를 그대로 싣는다
+      trackPageView()
+      track('partner_view', { entry: link.entry, prefilled: link.academy ? 'academy' : link.school ? 'school' : 'none' })
+    }
+    // 운영자가 보낸 링크·QR: 학교와 학원을 미리 고른다. 이름이 링크에 없으면 학교 주변 목록에서 찾는다
+    let active = true
+    if (link.academy && link.name) setDraft((prev) => ({ ...prev, provider: { key: link.academy, name: link.name! } }))
+    if (link.school) {
+      const school = link.school
+      void schoolNames([school]).then((names) => {
+        if (active && names[school]) setDraft((prev) => (prev.schoolId ? prev : { ...prev, schoolId: school, schoolName: displaySchoolName(names[school]) }))
+      })
+      if (link.academy && !link.name) {
+        void getAcademiesNearSchool(school).then((rows) => {
+          const found = rows.flatMap((row) => row.institutions).find((item) => item.key === link.academy)
+          if (active && found) setDraft((prev) => (prev.provider ? prev : { ...prev, provider: { key: found.key, name: found.name } }))
+        }).catch(() => {})
+      }
+    }
+    return () => { active = false; robots.remove() }
   }, [])
   useEffect(() => { top.current?.focus({ preventScroll: false }); window.scrollTo(0, 0) }, [stepIndex, done])
 

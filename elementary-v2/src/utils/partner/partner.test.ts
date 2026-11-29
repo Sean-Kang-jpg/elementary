@@ -110,3 +110,14 @@ test('parent display lines group days by time and put this school first', async 
   ], 'S1'), ['용인심곡초 앞 월·화 13:45, 수 13:10', '매봉초 앞 월 15:10'])
   assert.equal(gradeLine(0, 3), '7세~초3')
 })
+
+test('partner links carry the academy, school and entry, and reject junk', async () => {
+  const { partnerPath, readPartnerParams } = await import('./links.ts')
+  const path = partnerPath({ entry: 'qr', academy: 'neis:J10-3000053588', school: 'B000003979', name: '상현파머스어학원' })
+  assert.equal(path, '/partner?academy=neis%3AJ10-3000053588&school=B000003979&name=%EC%83%81%ED%98%84%ED%8C%8C%EB%A8%B8%EC%8A%A4%EC%96%B4%ED%95%99%EC%9B%90&from=qr')
+  assert.deepEqual(readPartnerParams(path.slice('/partner'.length)),
+    { entry: 'qr', academy: 'neis:J10-3000053588', school: 'B000003979', name: '상현파머스어학원' })
+  assert.deepEqual(readPartnerParams('?from=evil&academy=other:x&school=<x>&utm_source=kakao'),
+    { entry: 'direct', academy: undefined, school: undefined, name: undefined })
+  assert.equal(partnerPath({ entry: 'footer' }), '/partner?from=footer')
+})

@@ -294,6 +294,9 @@
 }
 
 .home-page__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   margin-top: 24px;
   font-size: 12px;
 }

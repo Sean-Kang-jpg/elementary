@@ -3,6 +3,7 @@ import { getAcademiesNearSchool } from '../../services/dataService'
 import type { AcademyAddress } from '../../types'
 import { ACADEMY_CATEGORIES, getInstitutionCategories, type AcademyCategoryKey } from '../../utils/academyCategories'
 import { getPartnerProfiles, type PartnerProfile } from '../../services/partnerService'
+import { partnerPath } from '../../utils/partner/links'
 import { PARTNER_BADGE, PARTNER_BADGE_TITLE, confirmedLabel, sessionsLine } from '../../utils/partner/display'
 
 /** 학원이 알려 주고 어디초가 확인한 반 시간이 이 요일에 있으면 그 시각(첫 반). 시간 칸을 미리 채운다. */
@@ -69,6 +70,8 @@ export default function MyScheduleAcademyPicker({ schoolId, weekday, onChoose }:
             })}
             {!rows.length && <li className="my-help">조건에 맞는 학원이 조회되지 않았어요. 분야·검색어를 바꾸거나 직접 입력할 수 있어요.</li>}
           </ul>}
+      <p className="my-help" data-testid="partner-entry-sheet">찾는 학원이 없어요?{' '}
+        <a href={partnerPath({ entry: 'sheet', school: schoolId })}>학원 원장님이라면 직접 등록해 주세요</a></p>
       <p className="my-help">분야는 상호명 기반 분류예요. 실제 수업·대상학년·운영요일·시간·이동 가능 여부는 학원에 확인해 주세요.</p>
     </>}
   </section>

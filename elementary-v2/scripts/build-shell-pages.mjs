@@ -138,7 +138,7 @@ const homeBody = [
   '<a href="/faq" class="home-link"><span><strong>자주 묻는 질문</strong><small>이사·배정·취학통지서</small></span></a>',
   '</div>',
   `<div class="home-secondary-links"><a href="/map">${escapeHtml(copy.mapCardTitle)}</a><a href="/area">${escapeHtml(copy.areaLinkTitle)}</a><a href="/learn">${escapeHtml(copy.learnCardTitle)}</a></div>`,
-  '<footer class="home-page__footer"><a href="/privacy">개인정보처리방침</a></footer>',
+  '<footer class="home-page__footer"><a href="/privacy">개인정보처리방침</a> <a href="/partner?from=footer">학원 정보 등록</a></footer>',
   '</div></section>',
 ].join('')
 

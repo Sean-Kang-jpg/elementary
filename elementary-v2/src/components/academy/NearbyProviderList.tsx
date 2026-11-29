@@ -9,6 +9,7 @@ import AcademyTimetableForm from '../map/AcademyTimetableForm'
 import { followLink } from '../content/contentLinks'
 import { NAVER_TITLE, naverMapSearchUrl } from '../../utils/naverMapLink'
 import { getPartnerProfiles, type PartnerProfile } from '../../services/partnerService'
+import { partnerPath } from '../../utils/partner/links'
 import { PARTNER_BADGE, PARTNER_BADGE_TITLE, TRANSPORT_LABEL, confirmedLabel, gradeLine, sessionsLine, stopsLines } from '../../utils/partner/display'
 
 /**
@@ -159,6 +160,8 @@ export default function NearbyProviderList({ academies, schoolId, onNavigate }: 
                   ))}
                   {profile.transport?.mode === 'none' && <p className="text-gray-600">셔틀 없음</p>}
                   {gradeLine(profile.grade_min, profile.grade_max) && <p className="text-gray-600">대상 {gradeLine(profile.grade_min, profile.grade_max)}</p>}
+                  {/^(neis|dojo):/.test(profile.provider_key) && <a className="text-[11px] text-gray-500 underline" data-testid="partner-entry-card"
+                    href={partnerPath({ entry: 'card', academy: profile.provider_key, school: schoolId, name: profile.name })}>이 학원 관계자세요? 정보 등록·수정</a>}
                 </div>
               )}
               <div className="flex flex-wrap gap-1">
@@ -197,6 +200,9 @@ export default function NearbyProviderList({ academies, schoolId, onNavigate }: 
           더 보기 ({Math.min(PAGE, rows.length - shown)}곳)
         </button>
       )}
+      <p className="text-right text-[11px] text-gray-500">
+        <a className="underline" data-testid="partner-entry-list" href={partnerPath({ entry: 'card', school: schoolId })}>이 학원 관계자세요? 정보 등록·수정</a>
+      </p>
     </section>
   )
 }

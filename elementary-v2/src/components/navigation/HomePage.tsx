@@ -107,6 +107,7 @@ export default function HomePage({ onNavigate, entryYear }: HomePageProps) {
 
         <footer className="home-page__footer">
           <a href={VIEW_PATHS.privacy} onClick={(event) => followLink(event, VIEW_PATHS.privacy, onNavigate)}>개인정보처리방침</a>
+          <a href="/partner?from=footer">학원 정보 등록</a>
         </footer>
       </div>
     </section>
