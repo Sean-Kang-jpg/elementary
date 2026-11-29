@@ -4,6 +4,7 @@
 @import './styles/content.css';
 /* 홈 '지금 챙길 것'·'어디초로 볼 수 있는 것' 줄 (2026-10-15) */
 @import './styles/home-shelves.css';
+@import './styles/home-hero-visual.css';
 
 @tailwind base;
 @tailwind components;

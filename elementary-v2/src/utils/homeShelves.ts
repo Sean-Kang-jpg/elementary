@@ -73,6 +73,15 @@ export interface ShowcaseDay {
   label: string
   dismissal: string | null
   afterschoolEnd: string | null
+  /** 저학년 방과후 창, 겹친 창은 합친 것. 옛 스냅샷에는 없다. */
+  afterschool?: Array<[string, string]>
+  /** 맞춤형 프로그램 창. */
+  custom?: Array<[string, string]>
+  /** 전학년 방과후 창(1학년 포함, 고학년 위주). */
+  afterschoolWide?: Array<[string, string]>
+  /** 그 요일 1학년 방과후·맞춤형 강좌 수. 강좌 자료가 없으면 null. */
+  afterschoolCourses?: number | null
+  customCourses?: number | null
 }
 
 /** 빌드가 dist/home-showcase.json으로 쓰는 대표 학교·아파트 스냅샷 (scripts/home-showcase.mjs). */
@@ -82,6 +91,7 @@ export interface HomeShowcase {
     id: string
     name: string
     careEnd: string | null
+    hasSlots?: boolean
     days: ShowcaseDay[]
   }
 }

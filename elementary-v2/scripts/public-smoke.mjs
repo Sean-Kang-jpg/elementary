@@ -461,14 +461,25 @@ try {
   await waitFor("document.querySelector('.home-hero__actions')", 'home shows its two primary routes')
   assertPage("document.querySelectorAll('.worry-item').length <= 1 && !document.querySelector('.plan-summary')", 'home displays at most one seasonal card')
   const builtHome = staticHome
+  if (!builtHome.includes('class="home-shelf home-preview"') || !builtHome.includes('home-hero__actions--tiles')) throw new Error('static home must carry the picture CTAs and the example panel')
+  await waitFor("document.querySelector('[data-testid=home-day-example] .gap-example__tag')?.textContent === '예시' && document.querySelectorAll('[data-testid=home-day-example] .gap-example__block[data-kind=academy]').length >= 2 && document.querySelector('[data-testid=home-day-example] .gap-example__move') && document.querySelector('[data-testid=home-day-example] .gap-example__line--home') && !document.querySelector('[data-testid=home-day-example] :is(a,button,input)')", 'home day example shows academies, travel and pickup, marked 예시 and not editable')
+  assertPage("(() => { const preview = document.querySelector('.home-preview'); const worries = document.getElementById('home-worries-title'); return preview && (!worries || (preview.compareDocumentPosition(worries) & Node.DOCUMENT_POSITION_FOLLOWING)) && !document.getElementById('home-showcase-title') })()", 'home order: one example panel under the CTAs, then the seasonal card; no separate school shelf')
   const staticLinks = builtHome.match(/<div class="home-secondary-links">(.*?)<\/div>/)?.[1]
   if (!staticLinks || builtHome.includes('class="home-page__card"')) throw new Error('static home must use compact secondary links')
   const expectedLinks = [...staticLinks.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map(match => [match[1], match[2]])
   assertPage(`JSON.stringify([...document.querySelectorAll('.home-secondary-links a')].map(a => [a.getAttribute('href'), a.textContent])) === ${JSON.stringify(JSON.stringify(expectedLinks))}`, 'static and app secondary links have matching destinations, labels and order')
   const showcaseAvailable = run(['eval', "fetch('/home-showcase.json').then(response => response.json()).then(data => Boolean(data?.school)).catch(() => false)"], { quiet: true })
   if (showcaseAvailable.includes('true')) {
-    if (!builtHome.includes('id="home-showcase-title">일정 예시</h2>')) throw new Error('static example heading must be 일정 예시')
-    await waitFor("document.querySelector('#home-showcase-title')?.textContent === '일정 예시'", 'app example heading is 일정 예시, matching static home')
+    if (!builtHome.includes('초1 오후 한눈에 · 실제 학교 자료')) throw new Error('static home must list the real-school afternoon in the example panel')
+    await waitFor("document.querySelectorAll('.home-preview [role=tab]').length === 2 && document.querySelector('#home-preview-tab-day')?.getAttribute('aria-selected') === 'true'", 'example panel has two tabs and opens on 하루 일정')
+    const stageHeight = "document.querySelector('.home-preview__stage').getBoundingClientRect().height"
+    const before = run(['eval', stageHeight], { quiet: true }).trim()
+    run(['eval', "document.querySelector('#home-preview-tab-school').click(); 'school tab'"], { quiet: true })
+    await waitFor("document.querySelector('#home-preview-school[data-active] [data-testid=home-school-example] .showcase-seg--custom') && /방과후 \\d+과목/.test(document.querySelector('[data-testid=home-school-example] .showcase-day__head')?.textContent || '') && document.querySelector('#home-preview-day:not([data-active])') && (window.__ANALYTICS_LOG__ || []).some(event => event.event === 'home_preview_switch' && event.params.view === 'school' && event.params.via === 'tab')", 'school tab shows the real-school afternoon with 맞춤형 lanes and records home_preview_switch')
+    const after = run(['eval', stageHeight], { quiet: true }).trim()
+    if (before !== after) throw new Error(`example panel height changed on switch: ${before} -> ${after}`)
+    process.stdout.write('PASS: example panel keeps its height when switching\n')
+    run(['eval', "document.querySelector('#home-preview-tab-day').click(); 'day tab'"], { quiet: true })
   } else {
     process.stdout.write('SKIP: app examples are omitted because /home-showcase.json is unavailable here\n')
   }
