@@ -9,6 +9,15 @@
       "maxDuration": 15
     }
   },
+  "redirects": [
+    {
+      "source": "/timetable",
+      "has": [{ "type": "query", "key": "face", "value": "timeline" }],
+      "missing": [{ "type": "query", "key": "school" }],
+      "destination": "/my/plan",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/school/(.*)",
@@ -52,6 +61,10 @@
     },
     {
       "source": "/(map|news|my|favorites|privacy|timetable|frontyard)",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/my/plan",
       "destination": "/app.html"
     },
     {

@@ -35,6 +35,7 @@ import {
   guidePath,
   learnPath,
   timetablePath,
+  legacyPlanTarget,
   frontyardPath,
   parseRoute,
   schoolPath,
@@ -63,13 +64,25 @@ interface ConnectionStatus {
   error?: string
 }
 
+/**
+ * 옛 입학까지 주소(`/timetable?face=timeline`)를 `/my/plan`으로 바꾼다(#32). 다른 질의(`?item=` 등)는 그대로 둔다.
+ * 서버(vercel.json)가 먼저 보내지만, 앱 안 링크·뒤로 가기·로컬 서버에서도 같은 주소가 되도록 화면을 고르기 전에 부른다.
+ */
+const replaceLegacyPlanUrl = () => {
+  const target = legacyPlanTarget(window.location.pathname, window.location.search)
+  if (target) window.history.replaceState(window.history.state, '', target)
+}
+
 function MapApplication() {
   const { state, dispatch } = useAppContext()
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>({
     supabase: 'connecting'
   })
   // 화면은 주소에서 나온다. 탭 상태를 따로 두면 주소와 화면이 갈라진다.
-  const [view, setView] = useState<AppView>(() => viewOf(parseRoute(window.location.pathname, window.location.search)))
+  const [view, setView] = useState<AppView>(() => {
+    replaceLegacyPlanUrl()
+    return viewOf(parseRoute(window.location.pathname, window.location.search))
+  })
   // 지도는 처음 필요할 때 만들고, 그 뒤로는 다른 화면 아래에 둔 채 유지한다.
   // 지도 인스턴스와 마커는 React 바깥에서 관리되므로 다시 만드는 비용이 크다.
   const [mapMounted, setMapMounted] = useState(view === 'map')
@@ -250,6 +263,7 @@ function MapApplication() {
   // 처음 열렸을 때, 그리고 뒤로 가기마다 주소를 화면과 선택으로 되돌린다.
   useEffect(() => {
     const restore = async (fromLink: boolean) => {
+      replaceLegacyPlanUrl()
       const route = parseRoute(window.location.pathname, window.location.search)
       showRoute(route)
       // 처음 열린 주소가 상세나 가이드라면 바깥(검색엔진·공유 링크·북마크)에서 온
@@ -354,8 +368,10 @@ function MapApplication() {
           ? `${guide.title} | 어디초`
           : view === 'learn' && learnItem
             ? `${learnItem.title} | 어디초`
-            : TITLES[view]
-  }, [view, state.selectedApartment, state.selectedSchool, pendingApartment, guide, learnItem])
+            : view === 'timetable' && planFace === 'timeline'
+              ? '입학까지 일정 | 어디초'
+              : TITLES[view]
+  }, [view, state.selectedApartment, state.selectedSchool, pendingApartment, guide, learnItem, planFace])
 
   // 학습 콘텐츠 조회 (측정 계획 A-02의 prep_content_view). 뒤로 가기로 돌아온 것도 한 번으로 센다 —
   // 가이드와 달리 아직 기록 복원 구분이 필요할 만큼 경로가 많지 않다.
@@ -462,7 +478,8 @@ function MapApplication() {
   }
 
   const navigate = (path: string, entry?: EntrySource) => {
-    const url = new URL(path, window.location.origin)
+    const given = new URL(path, window.location.origin)
+    const url = new URL(legacyPlanTarget(given.pathname, given.search) ?? path, window.location.origin)
     const route = parseRoute(url.pathname, url.search)
     const next = viewOf(route)
     if (entry) markEntry(entry)
@@ -516,7 +533,8 @@ function MapApplication() {
 
   // 학습 준비 메뉴는 2026-10-21에 없어졌다(메뉴 넷: 학교 찾기·입학 준비·시간표·앞마당). /learn과 그 글은
   // 주소를 지키고 입학 준비 아래에 둔다. 글은 앞마당의 '어디초 소식'으로도 보인다.
-  const navView: AppView = view === 'learn' ? 'guide' : view
+  // 입학까지는 MY 아래 화면이다(#32): 아래 메뉴의 우리집 일정이 아니라 위의 MY가 켜진다.
+  const navView: AppView = view === 'learn' ? 'guide' : view === 'timetable' && planFace === 'timeline' ? 'my' : view
 
   return (
     <MainLayout sidebar={<FilterPanel />} activeView={navView} onNavigate={(path) => navigate(path, 'nav')}>

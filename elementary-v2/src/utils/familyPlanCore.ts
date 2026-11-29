@@ -7,6 +7,28 @@ export type PlanSource = 'home' | 'guide' | 'home_worry' | 'school_detail' | 'ap
 /** 우리집 일정의 두 면. */
 export type PlanFace = 'timeline' | 'week'
 
+/** 입학까지(#32, 2026-11-29): MY 아래로 옮겼다. 옛 주소 `/timetable?face=timeline`은 서버(vercel.json)와 앱이 이리로 보낸다. */
+export const PLAN_TIMELINE_PATH = '/my/plan'
+
+/** 옛 입학까지 주소인가. 학교가 붙은 주소는 한 주 면이라 옮기지 않는다. */
+export const isLegacyTimelinePath = (pathname: string, search: string): boolean => {
+  const query = new URLSearchParams(search)
+  return pathname === '/timetable' && query.get('face') === 'timeline' && !query.get('school')
+}
+
+/**
+ * 옛 주소를 새 주소로. 다른 질의(`?item=` 등)는 그대로 둔다. 옮길 주소가 아니면 null.
+ * Vercel 308은 원래 질의를 붙여 보내므로 `/my/plan?face=timeline`으로 도착한다 — 남은 `face`도 지운다.
+ */
+export const legacyPlanTarget = (pathname: string, search: string): string | null => {
+  const leftover = pathname === PLAN_TIMELINE_PATH && new URLSearchParams(search).has('face')
+  if (!leftover && !isLegacyTimelinePath(pathname, search)) return null
+  const query = new URLSearchParams(search)
+  query.delete('face')
+  const rest = query.toString()
+  return PLAN_TIMELINE_PATH + (rest ? '?' + rest : '')
+}
+
 /** 언제 할 일인가. 날짜를 아는 것(발송일·마감일), 달만 아는 것(로드맵), 시기 없는 것(입학 1~2년 전). */
 export type TimelineWhen =
   | { kind: 'date'; date: string } // 'YYYY-MM-DD'

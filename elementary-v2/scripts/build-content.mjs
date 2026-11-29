@@ -172,7 +172,7 @@ for (const file of guideFiles) {
     if (nextStep.description !== undefined && (typeof nextStep.description !== 'string' || !nextStep.description.trim() || [...nextStep.description].length > 120)) {
       problem(file, 'nextStep.description must be nonempty and at most 120 characters')
     }
-    if (nextStep.planItem !== undefined && (nextStep.kind !== 'plan' || nextStep.href !== '/timetable?face=timeline' || !/^guide-[a-z0-9-]+$/.test(nextStep.planItem?.id ?? '') || typeof nextStep.planItem?.title !== 'string' || !nextStep.planItem.title.trim() || [...nextStep.planItem.title].length > 60)) {
+    if (nextStep.planItem !== undefined && (nextStep.kind !== 'plan' || nextStep.href !== '/my/plan' || !/^guide-[a-z0-9-]+$/.test(nextStep.planItem?.id ?? '') || typeof nextStep.planItem?.title !== 'string' || !nextStep.planItem.title.trim() || [...nextStep.planItem.title].length > 60)) {
       problem(file, 'nextStep.planItem needs a guide ID and title, and must link to timeline')
     }
   }
@@ -275,7 +275,7 @@ for (const guide of guides) {
   if (typeof href !== 'string' || !/^\/(?!\/)[^\s\\]*$/.test(href)) continue
   const pathname = href.split(/[?#]/, 1)[0]
   const targetGuide = pathname.match(/^\/guide\/([^/]+)$/)
-  if (targetGuide ? !slugs.has(targetGuide[1]) : !['/map', '/timetable', '/my', '/guide', '/faq', '/checklist', '/learn', '/'].includes(pathname)) {
+  if (targetGuide ? !slugs.has(targetGuide[1]) : !['/map', '/timetable', '/my', '/my/plan', '/guide', '/faq', '/checklist', '/learn', '/'].includes(pathname)) {
     problem(guide.file, `nextStep links to ${href}, which does not exist`)
   }
 }
