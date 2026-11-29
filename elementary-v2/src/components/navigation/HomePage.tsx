@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, HelpCircle } from 'lucide-react'
 import { followLink } from '../content/contentLinks'
 import { planPath, VIEW_PATHS } from '../../utils/urlState'
 import { track } from '../../utils/analytics'
-import { createPreviewSwitch, type PreviewView, type PreviewVia } from '../../utils/homePreviewSwitch'
+import { createPreviewSwitch, homeActionClass, type PreviewView, type PreviewVia } from '../../utils/homePreviewSwitch'
 import copy from '../../content/home.json'
 import HomeShelves from './HomeShelves'
 import GapMapExample, { HOME_DAY } from './GapMapExample'
@@ -65,11 +65,11 @@ export default function HomePage({ onNavigate, entryYear }: HomePageProps) {
           <h1 id="home-title">{copy.title}</h1>
           <p className="home-page__lead">{copy.lead}</p>
           <div className="home-hero__actions home-hero__actions--tiles">
-            <a className="home-action home-action--primary" href={week} onClick={openWeek} onMouseEnter={hoverPreview('day')} onFocus={focusPreview('day')}>
+            <a className={homeActionClass('day', shownView)} href={week} onClick={openWeek} onMouseEnter={hoverPreview('day')} onFocus={focusPreview('day')}>
               <TimetableArt />
               <span className="home-action__label">{copy.timetableAction}<ArrowRight size={16} strokeWidth={2.6} aria-hidden="true" /></span>
             </a>
-            <a className="home-action" href={VIEW_PATHS.map} onClick={openMap} onMouseEnter={hoverPreview('school')} onFocus={focusPreview('school')}>
+            <a className={homeActionClass('school', shownView)} href={VIEW_PATHS.map} onClick={openMap} onMouseEnter={hoverPreview('school')} onFocus={focusPreview('school')}>
               <SchoolMapArt />
               <span className="home-action__label">{copy.assignmentAction}<ArrowRight size={16} strokeWidth={2.6} aria-hidden="true" /></span>
             </a>

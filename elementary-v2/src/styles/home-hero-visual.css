@@ -9,6 +9,9 @@
 .home-action--primary { border-color: #c94f3a; }
 .home-action--primary .home-action__label { background: #c94f3a; color: #fff; }
 .home-action:active { transform: translateY(1px); }
+/* 강조는 지금 보이는 미리보기 쪽 버튼으로 옮겨 간다(HomePage.tsx homeActionClass). */
+.home-action, .home-action__label { transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease; }
+@media (prefers-reduced-motion: reduce) { .home-action, .home-action__label { transition: none; } }
 
 .home-art { position: relative; display: block; height: 92px; background: #fbf7f2; }
 .home-art--map { background: #f3efe6; }

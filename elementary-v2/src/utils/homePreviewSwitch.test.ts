@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { createPreviewSwitch, HOVER_DELAY_MS, type PreviewView, type PreviewVia } from './homePreviewSwitch.ts'
+import { createPreviewSwitch, homeActionClass, HOVER_DELAY_MS, type PreviewView, type PreviewVia } from './homePreviewSwitch.ts'
 
 const fixture = () => {
   let now = 0
@@ -88,5 +88,31 @@ describe('home preview switch recording', () => {
     sw.dispose()
     advance(HOVER_DELAY_MS)
     assert.equal(records.length, 0)
+  })
+})
+
+describe('home action highlight follows the shown preview', () => {
+  it('highlights only the button whose preview is shown', () => {
+    assert.equal(homeActionClass('day', 'day'), 'home-action home-action--primary')
+    assert.equal(homeActionClass('school', 'day'), 'home-action')
+    assert.equal(homeActionClass('day', 'school'), 'home-action')
+    assert.equal(homeActionClass('school', 'school'), 'home-action home-action--primary')
+  })
+
+  it('moves with every visible switch (hover, focus, tab) while recording stays deduplicated', () => {
+    const { sw, shown, records, advance } = fixture()
+    const highlighted = () => (['day', 'school'] as const).filter((a) => homeActionClass(a, shown[shown.length - 1] ?? 'day').includes('--primary'))
+    assert.deepEqual(highlighted(), ['day'], 'initially the timetable button')
+    sw.switchTo('school', 'hover')
+    assert.deepEqual(highlighted(), ['school'], 'hover moves it immediately, before the 300ms record delay')
+    sw.switchTo('day', 'hover')
+    assert.deepEqual(highlighted(), ['day'])
+    advance(HOVER_DELAY_MS)
+    assert.equal(records.length, 0, 'returning to the start records nothing even though the highlight moved twice')
+    sw.switchTo('school', 'focus')
+    assert.deepEqual(highlighted(), ['school'])
+    sw.switchTo('day', 'tab')
+    assert.deepEqual(highlighted(), ['day'])
+    assert.deepEqual(records, [{ view: 'school', via: 'focus' }, { view: 'day', via: 'tab' }])
   })
 })

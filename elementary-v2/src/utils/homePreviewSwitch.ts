@@ -55,3 +55,10 @@ export const createPreviewSwitch = ({ initial, show, record, hoverDelayMs = HOVE
     dispose: cancel,
   }
 }
+
+/**
+ * 홈 첫 화면 버튼의 강조(테두리·채운 라벨). 지금 보이는 미리보기 그림과 같은 쪽 버튼만 강조한다 —
+ * 강조는 따로 상태를 두지 않고 미리보기 view 하나에서 파생된다(2026-11-29 대표님).
+ */
+export const homeActionClass = (action: PreviewView, shown: PreviewView): string =>
+  action === shown ? 'home-action home-action--primary' : 'home-action'
