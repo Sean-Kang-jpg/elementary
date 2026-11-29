@@ -68,23 +68,33 @@
 .showcase-day__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 12px; line-height: 1.35; color: var(--warm-muted); }
 .showcase-day__head b { color: var(--warm-text); font-size: 13px; }
 .showcase-day__head em { font-style: normal; font-weight: 750; font-size: 11px; color: #4a4038; }
-.showcase-day__head em::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: 0; }
-.showcase-day__head em[data-kind=after]::before { background: #f59e0b; }
-.showcase-day__head em[data-kind=custom]::before { background: #10b981; }
-.showcase-day__head em[data-kind=care]::before { background: #e0e7ff; box-shadow: inset 0 0 0 1px #818cf8; }
-.showcase-day__head em[data-missing] { color: #9a8f85; font-weight: 600; }
-.showcase-day__bar { position: relative; display: grid; grid-template-rows: repeat(3, 17px); gap: 2px; border-radius: 4px; background: #f6f1ec; }
+.showcase-day__head em::before, .showcase-legend-row em::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: 0; }
+.showcase-day__head em[data-kind=after]::before, .showcase-legend-row em[data-kind=after]::before { background: #f59e0b; }
+.showcase-day__head em[data-kind=wide]::before, .showcase-legend-row em[data-kind=wide]::before { background: repeating-linear-gradient(135deg, #f5b955 0 2px, #fde7bf 2px 4px); }
+.showcase-day__head em[data-kind=custom]::before, .showcase-legend-row em[data-kind=custom]::before { background: #10b981; }
+.showcase-day__head em[data-kind=care]::before, .showcase-legend-row em[data-kind=care]::before { background: #e0e7ff; box-shadow: inset 0 0 0 1px #818cf8; }
+.showcase-day__head em[data-missing], .showcase-legend-row em[data-missing] { color: #9a8f85; font-weight: 600; }
+.showcase-day__bar { position: relative; display: grid; grid-template-rows: repeat(4, 17px); gap: 2px; border-radius: 4px; background: #f6f1ec; }
 .showcase-day__lane { position: relative; }
 .showcase-seg { position: absolute; top: 0; bottom: 0; container-type: inline-size; display: flex; align-items: center; overflow: hidden; border-radius: 3px; }
-.showcase-seg b { padding: 0 4px; font-size: 11px; font-weight: 800; line-height: 1; white-space: nowrap; }
-.showcase-seg__short { display: none; }
-@container (max-width: 44px) { .showcase-seg__full { display: none; } .showcase-seg__short { display: inline; } }
+.showcase-seg b { min-width: 0; padding: 0 4px; font-size: 11px; font-weight: 800; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.showcase-seg__full { display: block; overflow: hidden; text-overflow: ellipsis; }
+.showcase-seg__short { display: none; overflow: hidden; text-overflow: ellipsis; }
+/* 레인 이름표: 첫 칸에서 막대 끝까지. 실제 강좌 이름(A안)이 칸보다 길어도 잘리지 않는다 */
+.showcase-lane-label { position: absolute; top: 0; bottom: 0; right: 0; z-index: 2; container-type: inline-size; display: flex; align-items: center; min-width: 0; pointer-events: none; }
+.showcase-lane-label b { min-width: 0; padding: 0 4px; font-size: 11px; font-weight: 800; line-height: 1; white-space: nowrap; color: #3d2600; }
+.showcase-day__lane[data-lane=wide] .showcase-lane-label b { color: #6b3d00; }
+.showcase-day__lane[data-lane=custom] .showcase-lane-label b { color: #03311f; }
+/* 이름 칸: 넓으면 1~2개(+외 N), 좁으면 1개(+외 N), 아주 좁으면 글자를 뺀다 */
+@container (max-width: 150px) { .showcase-seg__full { display: none; } .showcase-seg__short { display: block; } }
 @container (max-width: 22px) { .showcase-seg b { display: none; } }
 .showcase-seg--class { z-index: 1; background: #d1d5db; color: #374151; }
 .showcase-seg--care { background: #e0e7ff; box-shadow: inset 0 0 0 1px #818cf8; color: #3730a3; }
 .showcase-seg--after { background: #f59e0b; color: #3d2600; }
-.showcase-seg--after-wide { background: repeating-linear-gradient(135deg, #fcd9a0 0 3px, #fdecc8 3px 6px); }
+.showcase-seg--after-wide { background: repeating-linear-gradient(135deg, #fcd9a0 0 3px, #fdecc8 3px 6px); box-shadow: inset 0 0 0 1px #f0b860; color: #6b3d00; }
 .showcase-seg--custom { background: #10b981; color: #03311f; }
+.showcase-legend-row { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; line-height: 1.35; }
+.showcase-legend-row em { font-style: normal; font-weight: 750; color: #4a4038; white-space: nowrap; }
 .showcase-axis { position: relative; display: block; height: 16px; margin: 2px 0 0; color: #9a8f85; font-size: 11px; font-weight: 700; }
 .showcase-axis span { position: absolute; transform: translateX(-50%); }
 .showcase-axis span:first-child { transform: none; }

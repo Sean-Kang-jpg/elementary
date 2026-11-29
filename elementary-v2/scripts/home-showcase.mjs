@@ -22,13 +22,21 @@ const readEnvFile = async () => {
   }
 }
 
-/** 겹치거나 붙은 시간 창을 하나로 합친다(['13:40','15:00'] 꼴). */
+/**
+ * 겹치거나 붙은 시간 창을 하나로 합친다(['13:40','15:00', ['드럼', …]] 꼴).
+ * 세 번째 값은 그 창에 든 반의 실제 강좌 이름(slots.courses, 시작 순·중복 없음) — 홈 막대 칸 안에 쓴다(2026-11-29 대표님 A안).
+ */
 const unionWindows = (rows) => {
-  const sorted = rows.map((row) => [clock(row.start_time), clock(row.end_time)]).filter(([a, b]) => a && b && a < b).sort()
+  const sorted = rows
+    .map((row) => ({ start: clock(row.start_time), end: clock(row.end_time), courses: Array.isArray(row.courses) ? row.courses : [] }))
+    .filter(({ start, end }) => start && end && start < end)
+    .sort((a, b) => (a.start === b.start ? a.end.localeCompare(b.end) : a.start.localeCompare(b.start)))
   const merged = []
-  for (const [start, end] of sorted) {
+  for (const { start, end, courses } of sorted) {
     const last = merged[merged.length - 1]
-    if (last && start <= last[1]) { if (end > last[1]) last[1] = end } else merged.push([start, end])
+    if (last && start <= last[1]) { if (end > last[1]) last[1] = end } else merged.push([start, end, []])
+    const names = merged[merged.length - 1][2]
+    for (const name of courses) if (name && !names.includes(name)) names.push(name)
   }
   return merged
 }
@@ -58,7 +66,7 @@ export const loadShowcase = async (schoolId) => {
       get('school_day_estimate_weekdays', { select: 'weekday,dismissal', school_id: id, order: 'weekday' }),
       get('school_care_hours', { select: 'status,afternoon_end', school_id: id }),
       get('school_afterschool_summary', { select: [...LATEST, 'slot_status'].join(','), school_id: id }),
-      get('school_afterschool_slots', { select: 'kind,weekday,start_time,end_time,place', school_id: id }).catch(() => null),
+      get('school_afterschool_slots', { select: 'kind,weekday,start_time,end_time,place,courses', school_id: id, order: 'weekday,start_time' }).catch(() => null),
       get('school_afterschool_programs', { select: 'kind,name,grade1,weekdays,place', school_id: id }).catch(() => null),
     ])
     // 요일별 강좌 수: 그 요일에 열리는 1학년 대상 반이 있는 강좌 이름 수(돌봄내 반 제외). 학교 상세 '1학년 방과후'와 같은 기준

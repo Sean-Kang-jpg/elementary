@@ -475,7 +475,7 @@ try {
     const stageHeight = "document.querySelector('.home-preview__stage').getBoundingClientRect().height"
     const before = run(['eval', stageHeight], { quiet: true }).trim()
     run(['eval', "document.querySelector('#home-preview-tab-school').click(); 'school tab'"], { quiet: true })
-    await waitFor("document.querySelector('#home-preview-school[data-active] [data-testid=home-school-example] .showcase-seg--custom') && /방과후 \\d+과목/.test(document.querySelector('[data-testid=home-school-example] .showcase-day__head')?.textContent || '') && document.querySelector('#home-preview-day:not([data-active])') && (window.__ANALYTICS_LOG__ || []).some(event => event.event === 'home_preview_switch' && event.params.view === 'school' && event.params.via === 'tab')", 'school tab shows the real-school afternoon with 맞춤형 lanes and records home_preview_switch')
+    await waitFor("document.querySelector('#home-preview-school[data-active] [data-testid=home-school-example] .showcase-seg--custom') && /(저학년|방과후) \\d+과목/.test(document.querySelector('[data-testid=home-school-example] .showcase-day__head')?.textContent || '') && document.querySelector('#home-preview-day:not([data-active])') && (window.__ANALYTICS_LOG__ || []).some(event => event.event === 'home_preview_switch' && event.params.view === 'school' && event.params.via === 'tab')", 'school tab shows the real-school afternoon with 맞춤형 lanes and records home_preview_switch')
     const after = run(['eval', stageHeight], { quiet: true }).trim()
     if (before !== after) throw new Error(`example panel height changed on switch: ${before} -> ${after}`)
     process.stdout.write('PASS: example panel keeps its height when switching\n')
