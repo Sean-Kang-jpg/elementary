@@ -103,7 +103,7 @@ const worriesHtml = (() => {
 })()
 
 // Text-only for the crawler: the app draws the day example and the school bars in one switchable panel
-// ('하루 일정' / '우리 학교 오후' tabs, 2026-11-29). The static home lists both as text.
+// (the buttons switch it on hover/focus; phones stack both, 2026-11-29). The static home lists both as text.
 const fmtWindows = (list) => (list || []).map(([from, to]) => `${from}~${to}`).join('·')
 const showcaseHtml = showcase ? (() => {
   const { school } = showcase

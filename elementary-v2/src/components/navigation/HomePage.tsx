@@ -11,11 +11,6 @@ import { SchoolMapArt, TimetableArt } from './HomeActionArt'
 import HomeShowcaseCard, { useShowcase } from './HomeShowcaseCard'
 import '../../styles/timetable-gap-map.css'
 
-const PREVIEW_TABS = [
-  { view: 'day', copyKey: 'previewDayTab' },
-  { view: 'school', copyKey: 'previewSchoolTab' },
-] as const
-
 interface HomePageProps {
   onNavigate: (path: string) => void
   entryYear: number | null
@@ -32,7 +27,8 @@ export default function HomePage({ onNavigate, entryYear }: HomePageProps) {
     track('home_shelf_click', { shelf: 'banner', item: 'school' })
     followLink(event, VIEW_PATHS.map, onNavigate)
   }
-  // 버튼에 마우스를 올리거나 키보드로 옮기면 아래 그림이 바뀐다(2026-11-29 대표님). 휴대폰은 그림 위 탭으로 바꾼다.
+  // 버튼에 마우스를 올리거나 키보드로 옮기면 아래 그림이 바뀐다(2026-11-29 대표님). 그림 위 탭은 11-29 대표님 요청으로 뺐다 —
+  // hover가 없는 휴대폰은 두 그림을 차례로 세로로 보여 준다(home-hero-visual.css, 전환 없음).
   const showcase = useShowcase()
   const [view, setView] = useState<PreviewView>('day')
   const shownView: PreviewView = showcase ? view : 'day'
@@ -79,27 +75,12 @@ export default function HomePage({ onNavigate, entryYear }: HomePageProps) {
 
       <div className="home-page__inner home-page__body">
         <section className="home-shelf home-preview" aria-label={copy.previewLabel} data-view={shownView}>
-          {showcase && (
-            <div className="home-preview__tabs" role="tablist" aria-label={copy.previewLabel}>
-              {PREVIEW_TABS.map((tab) => (
-                <button key={tab.view} type="button" role="tab" id={`home-preview-tab-${tab.view}`} aria-controls={`home-preview-${tab.view}`}
-                  aria-selected={shownView === tab.view} tabIndex={shownView === tab.view ? 0 : -1}
-                  onClick={() => switchPreview(tab.view, 'tab')}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-                    const next = tab.view === 'day' ? 'school' : 'day'
-                    switchPreview(next, 'tab')
-                    document.getElementById(`home-preview-tab-${next}`)?.focus()
-                  }}>{copy[tab.copyKey]}</button>
-              ))}
-            </div>
-          )}
           <div className="home-preview__stage">
-            <div className="home-preview__panel" id="home-preview-day" role={showcase ? 'tabpanel' : undefined} aria-labelledby={showcase ? 'home-preview-tab-day' : undefined} data-active={shownView === 'day' || undefined}>
+            <div className="home-preview__panel" id="home-preview-day" aria-label={copy.previewDayTab} data-active={shownView === 'day' || undefined}>
               <GapMapExample sample={HOME_DAY} compact testId="home-day-example" />
             </div>
             {showcase && (
-              <div className="home-preview__panel" id="home-preview-school" role="tabpanel" aria-labelledby="home-preview-tab-school" data-active={shownView === 'school' || undefined}>
+              <div className="home-preview__panel" id="home-preview-school" aria-label={copy.previewSchoolTab} data-active={shownView === 'school' || undefined}>
                 <HomeShowcaseCard showcase={showcase} onOpen={(event, href) => {
                   track('home_shelf_click', { shelf: 'showcase', item: 'afternoon' })
                   followLink(event, href, onNavigate)

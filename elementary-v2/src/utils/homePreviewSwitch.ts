@@ -5,10 +5,11 @@
  * - 같은 view로의 전환은 기록하지 않는다(마지막으로 기록한 view와 비교).
  * - hover는 마우스가 두 버튼 위를 지나가기만 해도 오가므로, 마지막 hover가 `hoverDelayMs` 동안
  *   머문 뒤 한 번만 판단한다. 그 사이 원래 view로 돌아오면 아무것도 보내지 않는다.
- * - focus·tab은 의도한 동작이라 바로 판단하고, 대기 중인 hover 판단은 취소한다.
+ * - focus는 의도한 동작이라 바로 판단하고, 대기 중인 hover 판단은 취소한다.
+ * - 그림 위 탭(via=tab)은 11-29에 없앴다. 휴대폰은 두 그림을 세로로 함께 보여 줘 전환 기록이 없다.
  */
 export type PreviewView = 'day' | 'school'
-export type PreviewVia = 'tab' | 'hover' | 'focus'
+export type PreviewVia = 'hover' | 'focus'
 
 export const HOVER_DELAY_MS = 300
 

@@ -51,15 +51,16 @@
 .home-page__footer a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* 버튼 아래 그림 하나 — '하루 일정' / '우리 학교 오후'(2026-11-29). 두 그림을 같은 칸에 겹쳐 높이가 출렁이지 않는다. */
-.home-preview__tabs { display: inline-flex; gap: 4px; margin: 0 0 8px; padding: 3px; border-radius: 999px; background: #f3ede7; }
-.home-preview__tabs button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #6b625a; font-size: 13px; font-weight: 800; cursor: pointer; }
-.home-preview__tabs button[aria-selected=true] { background: #fff; color: #272720; box-shadow: 0 1px 3px rgba(60, 40, 20, 0.14); }
-.home-preview__tabs button:focus-visible { outline: 2px solid #c94f3a; outline-offset: 2px; }
 .home-preview__stage { display: grid; }
 .home-preview__panel { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; transition: opacity 0.18s ease, visibility 0s linear 0.18s; }
 .home-preview__panel[data-active] { opacity: 1; visibility: visible; transition: opacity 0.18s ease, visibility 0s; }
 .home-preview__panel .showcase-card { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .home-preview__panel, .home-preview__panel[data-active] { transition: none; } }
+/* hover가 없는 기기(휴대폰·태블릿): 그림 위 탭을 뺐으므로(11-29) 두 그림을 차례로 세로로 보여 준다. 전환·상태 없음. */
+@media (hover: none), (pointer: coarse) {
+  .home-preview__stage { gap: 12px; }
+  .home-preview__panel, .home-preview__panel[data-active] { grid-area: auto; opacity: 1; visibility: visible; transition: none; }
+}
 
 /* '초1 오후 한눈에' — 요일마다 머리줄(하교·강좌 수·돌봄)과 이름이 칸 안에 든 막대. 색은 학교 상세와 같다. */
 .home-preview__panel .showcase-card .showcase-days { flex: 1; align-content: space-evenly; }

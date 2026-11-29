@@ -40,7 +40,6 @@ describe('home preview switch recording', () => {
     const { sw, records, advance } = fixture()
     sw.switchTo('day', 'hover')
     sw.switchTo('day', 'focus')
-    sw.switchTo('day', 'tab')
     advance(HOVER_DELAY_MS)
     assert.equal(records.length, 0)
   })
@@ -64,21 +63,21 @@ describe('home preview switch recording', () => {
     assert.deepEqual(records, [{ view: 'school', via: 'hover' }])
   })
 
-  it('records focus and tab immediately and cancels a pending hover', () => {
+  it('records focus immediately and cancels a pending hover', () => {
     const { sw, records, advance, pending } = fixture()
     sw.switchTo('school', 'focus')
     assert.deepEqual(records, [{ view: 'school', via: 'focus' }])
     sw.switchTo('day', 'hover')
-    sw.switchTo('day', 'tab')
+    sw.switchTo('day', 'focus')
     assert.equal(pending(), 0, 'the pending hover is cancelled')
     advance(HOVER_DELAY_MS)
-    assert.deepEqual(records, [{ view: 'school', via: 'focus' }, { view: 'day', via: 'tab' }])
+    assert.deepEqual(records, [{ view: 'school', via: 'focus' }, { view: 'day', via: 'focus' }])
   })
 
-  it('a tab click to the current view after a hover does not double count', () => {
+  it('a keyboard focus on the current view after a hover does not double count', () => {
     const { sw, records, advance } = fixture()
     sw.switchTo('school', 'hover'); advance(HOVER_DELAY_MS)
-    sw.switchTo('school', 'tab')
+    sw.switchTo('school', 'focus')
     assert.deepEqual(records, [{ view: 'school', via: 'hover' }])
   })
 
@@ -99,7 +98,7 @@ describe('home action highlight follows the shown preview', () => {
     assert.equal(homeActionClass('school', 'school'), 'home-action home-action--primary')
   })
 
-  it('moves with every visible switch (hover, focus, tab) while recording stays deduplicated', () => {
+  it('moves with every visible switch (hover, focus) while recording stays deduplicated', () => {
     const { sw, shown, records, advance } = fixture()
     const highlighted = () => (['day', 'school'] as const).filter((a) => homeActionClass(a, shown[shown.length - 1] ?? 'day').includes('--primary'))
     assert.deepEqual(highlighted(), ['day'], 'initially the timetable button')
@@ -111,8 +110,8 @@ describe('home action highlight follows the shown preview', () => {
     assert.equal(records.length, 0, 'returning to the start records nothing even though the highlight moved twice')
     sw.switchTo('school', 'focus')
     assert.deepEqual(highlighted(), ['school'])
-    sw.switchTo('day', 'tab')
+    sw.switchTo('day', 'focus')
     assert.deepEqual(highlighted(), ['day'])
-    assert.deepEqual(records, [{ view: 'school', via: 'focus' }, { view: 'day', via: 'tab' }])
+    assert.deepEqual(records, [{ view: 'school', via: 'focus' }, { view: 'day', via: 'focus' }])
   })
 })
