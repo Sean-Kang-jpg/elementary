@@ -112,6 +112,8 @@ const showcaseHtml = showcase ? (() => {
     if (day.afterschool?.length) parts.push(`방과후 ${fmtWindows(day.afterschool)}`)
     else if (!school.hasSlots && day.afterschoolEnd) parts.push(`방과후 ~${day.afterschoolEnd}`)
     if (day.custom?.length) parts.push(`맞춤형 ${fmtWindows(day.custom)}`)
+    if (Number.isInteger(day.afterschoolCourses)) parts.push(`방과후 ${day.afterschoolCourses}과목`)
+    if (Number.isInteger(day.customCourses)) parts.push(`맞춤형 ${day.customCourses}과목`)
     return `${day.label} ${parts.join('·')}`
   }).join(', ')
   return `<a href="/timetable?school=${encodeURIComponent(school.id)}" class="showcase-card"><span class="showcase-card__kicker">초1 오후 한눈에 · 실제 학교 자료</span><strong>${escapeHtml(school.name)}</strong><small>${escapeHtml(days)}${school.careEnd ? `, 돌봄 ~${escapeHtml(school.careEnd)}` : ''}</small></a>`

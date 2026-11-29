@@ -53,13 +53,18 @@ export const loadShowcase = async (schoolId) => {
   }
   try {
     const id = `eq.${schoolId}`
-    const [schools, days, hours, summary, slots] = await Promise.all([
+    const [schools, days, hours, summary, slots, programs] = await Promise.all([
       get('school_master', { select: 'school_id,school_name', school_id: id }),
       get('school_day_estimate_weekdays', { select: 'weekday,dismissal', school_id: id, order: 'weekday' }),
       get('school_care_hours', { select: 'status,afternoon_end', school_id: id }),
       get('school_afterschool_summary', { select: [...LATEST, 'slot_status'].join(','), school_id: id }),
       get('school_afterschool_slots', { select: 'kind,weekday,start_time,end_time,place', school_id: id }).catch(() => null),
+      get('school_afterschool_programs', { select: 'kind,name,grade1,weekdays,place', school_id: id }).catch(() => null),
     ])
+    // 요일별 강좌 수: 그 요일에 열리는 1학년 대상 반이 있는 강좌 이름 수(돌봄내 반 제외). 학교 상세 '1학년 방과후'와 같은 기준
+    const courseCount = (kind, label) => programs?.length
+      ? new Set(programs.filter((row) => row.kind === kind && row.grade1 === 'true' && !row.place && String(row.weekdays || '').includes(label)).map((row) => row.name)).size
+      : null
     const school = schools[0]
     if (!school || !days.some((row) => clock(row.dismissal))) return null
     const hoursRow = hours[0]
@@ -78,6 +83,10 @@ export const loadShowcase = async (schoolId) => {
           afterschoolEnd: latest ? clock(latest[LATEST[index]]) : null,
           afterschool: unionWindows((slots || []).filter((row) => row.weekday === index + 1 && !row.place && GRADE1_AFTERSCHOOL.has(row.kind))),
           custom: unionWindows((slots || []).filter((row) => row.weekday === index + 1 && !row.place && row.kind === '맞춤형')),
+          // 1학년도 듣지만 고학년 위주인 전학년 반 — 학교 상세처럼 연하게 잇는다
+          afterschoolWide: unionWindows((slots || []).filter((row) => row.weekday === index + 1 && !row.place && row.kind === '전학년방과후')),
+          afterschoolCourses: courseCount('방과후', label),
+          customCourses: courseCount('맞춤형', label),
         })),
       },
     }

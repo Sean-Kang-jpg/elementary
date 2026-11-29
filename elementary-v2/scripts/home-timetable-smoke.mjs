@@ -31,7 +31,7 @@ export async function smokeHomeTimetable({ baseUrl, projectRoot, run, waitFor, a
   assertPage("document.querySelector('#home-title').textContent === '초등 입학 준비, 우리 아이의 하루부터' && document.querySelector('.home-page__lead').textContent === '하교 뒤 돌봄·방과후·픽업을 우리 집 일정에 맞춰보세요'", 'home uses the approved title and lead')
   assertPage("document.querySelectorAll('.worry-item').length === 1 && !document.querySelector('.plan-summary')", 'home shows a single seasonal card')
   assertPage("document.querySelector('[data-testid=home-day-example]') && document.querySelectorAll('.home-hero__actions .home-art').length === 2", 'home shows the two picture CTAs and the day example')
-  await waitFor("document.querySelectorAll('.showcase-card').length === 1 && document.querySelector('#home-preview-school .showcase-card .showcase-bars li')", 'home example panel carries one real-school example when the build snapshot is served')
+  await waitFor("document.querySelectorAll('.showcase-card').length === 1 && document.querySelector('#home-preview-school .showcase-card .showcase-days li')", 'home example panel carries one real-school example when the build snapshot is served')
 
   click('.app-gnb a[href="/timetable"]')
   await waitFor(`${view('week')} && document.querySelector('.timetable-manual-start')`, 'fresh 우리집 일정 GNB opens the week with the manual start')
