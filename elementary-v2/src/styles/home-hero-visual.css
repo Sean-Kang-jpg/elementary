@@ -40,3 +40,36 @@
 
 /* 첫 화면 검사(11px 이상 글자·44px 터치 영역)에 맞춘 기존 요소 */
 .home-page__footer a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* 버튼 아래 그림 하나 — '하루 일정' / '우리 학교 오후'(2026-11-29). 두 그림을 같은 칸에 겹쳐 높이가 출렁이지 않는다. */
+.home-preview__tabs { display: inline-flex; gap: 4px; margin: 0 0 8px; padding: 3px; border-radius: 999px; background: #f3ede7; }
+.home-preview__tabs button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #6b625a; font-size: 13px; font-weight: 800; cursor: pointer; }
+.home-preview__tabs button[aria-selected=true] { background: #fff; color: #272720; box-shadow: 0 1px 3px rgba(60, 40, 20, 0.14); }
+.home-preview__tabs button:focus-visible { outline: 2px solid #c94f3a; outline-offset: 2px; }
+.home-preview__stage { display: grid; }
+.home-preview__panel { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; transition: opacity 0.18s ease, visibility 0s linear 0.18s; }
+.home-preview__panel[data-active] { opacity: 1; visibility: visible; transition: opacity 0.18s ease, visibility 0s; }
+.home-preview__panel .showcase-card { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; }
+.home-preview__panel .showcase-card .showcase-bars { flex: 1; align-content: space-evenly; }
+@media (prefers-reduced-motion: reduce) { .home-preview__panel, .home-preview__panel[data-active] { transition: none; } }
+
+/* '초1 오후 한눈에' — 요일마다 세 줄(돌봄·방과후·맞춤형). 색은 학교 상세와 같다. */
+.showcase-card--lanes .showcase-bars { row-gap: 12px; }
+.showcase-bars__track--lanes { height: 30px; }
+.showcase-axis { position: relative; display: block; height: 16px; margin: 4px 2.6rem 0 calc(1rem + 6px); color: #9a8f85; font-size: 11px; font-weight: 700; }
+.showcase-axis span { position: absolute; transform: translateX(-50%); }
+.showcase-axis span:first-child { transform: none; }
+.showcase-bars__track--lanes > .showcase-lane { position: absolute; inset-inline: 0; bottom: auto; height: 8px; border-radius: 0; }
+.showcase-lane > span { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.showcase-bars__track--lanes > .showcase-lane--care { top: 1px; }
+.showcase-bars__track--lanes > .showcase-lane--after { top: 11px; }
+.showcase-bars__track--lanes > .showcase-lane--custom { top: 21px; }
+.showcase-lane--care > span, .showcase-swatch--care { background: #e0e7ff; box-shadow: inset 0 0 0 1px #818cf8; }
+.showcase-lane--after > span, .showcase-swatch--after { background: #f59e0b; }
+.showcase-lane--custom > span, .showcase-swatch--custom { background: #10b981; }
+.showcase-swatch--class { background: #d1d5db; }
+.showcase-card--lanes .showcase-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.showcase-card--lanes .showcase-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.showcase-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.showcase-card--lanes .showcase-legend > span[data-missing] { color: #9a8f85; }
+.showcase-card--lanes .showcase-legend > span[data-missing] .showcase-swatch { opacity: 0.35; }

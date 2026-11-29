@@ -22,6 +22,20 @@ const readEnvFile = async () => {
   }
 }
 
+/** 겹치거나 붙은 시간 창을 하나로 합친다(['13:40','15:00'] 꼴). */
+const unionWindows = (rows) => {
+  const sorted = rows.map((row) => [clock(row.start_time), clock(row.end_time)]).filter(([a, b]) => a && b && a < b).sort()
+  const merged = []
+  for (const [start, end] of sorted) {
+    const last = merged[merged.length - 1]
+    if (last && start <= last[1]) { if (end > last[1]) last[1] = end } else merged.push([start, end])
+  }
+  return merged
+}
+// 저학년(1학년 포함·3학년 이하) 방과후만 — summary의 latest_end(timeline_basis 'lower')와 같은 기준.
+// 돌봄내(돌봄 아이만) 창과 전학년·학년 미기재 반은 학교 상세 '초1 오후 한눈에'의 진한 막대 기준을 따라 넣지 않는다.
+const GRADE1_AFTERSCHOOL = new Set(['저학년방과후'])
+
 const clock = (value) => (/^\d{2}:\d{2}/.test(String(value || '')) ? String(value).slice(0, 5) : null)
 
 export const loadShowcase = async (schoolId) => {
@@ -39,11 +53,12 @@ export const loadShowcase = async (schoolId) => {
   }
   try {
     const id = `eq.${schoolId}`
-    const [schools, days, hours, summary] = await Promise.all([
+    const [schools, days, hours, summary, slots] = await Promise.all([
       get('school_master', { select: 'school_id,school_name', school_id: id }),
       get('school_day_estimate_weekdays', { select: 'weekday,dismissal', school_id: id, order: 'weekday' }),
       get('school_care_hours', { select: 'status,afternoon_end', school_id: id }),
-      get('school_afterschool_summary', { select: LATEST.join(','), school_id: id }),
+      get('school_afterschool_summary', { select: [...LATEST, 'slot_status'].join(','), school_id: id }),
+      get('school_afterschool_slots', { select: 'kind,weekday,start_time,end_time,place', school_id: id }).catch(() => null),
     ])
     const school = schools[0]
     if (!school || !days.some((row) => clock(row.dismissal))) return null
@@ -55,10 +70,14 @@ export const loadShowcase = async (schoolId) => {
         id: school.school_id,
         name: school.school_name,
         careEnd: hoursRow?.status === 'stated' ? clock(hoursRow.afternoon_end) : null,
+        // 시간대 자료(SQL 38)가 있을 때만 요일별 창을 싣는다. 없으면 화면이 '자료 없음'으로 적는다.
+        hasSlots: Boolean(slots?.length),
         days: DAYS.map((label, index) => ({
           label,
           dismissal: clock(days.find((row) => row.weekday === index + 1)?.dismissal),
           afterschoolEnd: latest ? clock(latest[LATEST[index]]) : null,
+          afterschool: unionWindows((slots || []).filter((row) => row.weekday === index + 1 && !row.place && GRADE1_AFTERSCHOOL.has(row.kind))),
+          custom: unionWindows((slots || []).filter((row) => row.weekday === index + 1 && !row.place && row.kind === '맞춤형')),
         })),
       },
     }

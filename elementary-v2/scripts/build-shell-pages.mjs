@@ -102,15 +102,21 @@ const worriesHtml = (() => {
     + '</ul></section>'
 })()
 
-// Text-only for the crawler: the bars are drawn by the app.
+// Text-only for the crawler: the app draws the day example and the school bars in one switchable panel
+// ('하루 일정' / '우리 학교 오후' tabs, 2026-11-29). The static home lists both as text.
+const fmtWindows = (list) => (list || []).map(([from, to]) => `${from}~${to}`).join('·')
 const showcaseHtml = showcase ? (() => {
   const { school } = showcase
-  const days = school.days.filter((day) => day.dismissal)
-    .map((day) => `${day.label} 하교 ${day.dismissal}${day.afterschoolEnd ? `·방과후 ~${day.afterschoolEnd}` : ''}`).join(', ')
-  return `<section class="home-shelf" aria-labelledby="home-showcase-title"><div class="home-shelf__head"><h2 id="home-showcase-title">${escapeHtml(shelves.showcase.title)}</h2><small>${escapeHtml(shelves.showcase.lead)}</small></div><ul class="home-shelf__row home-shelf__row--wide">`
-    + `<li><a href="/timetable?school=${encodeURIComponent(school.id)}" class="showcase-card"><span class="showcase-card__kicker">초1 오후 한눈에</span><strong>${escapeHtml(school.name)}</strong><small>${escapeHtml(days)}${school.careEnd ? `, 돌봄 ~${escapeHtml(school.careEnd)}` : ''}</small></a></li>`
-    + '</ul></section>'
+  const days = school.days.filter((day) => day.dismissal).map((day) => {
+    const parts = [`하교 ${day.dismissal}`]
+    if (day.afterschool?.length) parts.push(`방과후 ${fmtWindows(day.afterschool)}`)
+    else if (!school.hasSlots && day.afterschoolEnd) parts.push(`방과후 ~${day.afterschoolEnd}`)
+    if (day.custom?.length) parts.push(`맞춤형 ${fmtWindows(day.custom)}`)
+    return `${day.label} ${parts.join('·')}`
+  }).join(', ')
+  return `<a href="/timetable?school=${encodeURIComponent(school.id)}" class="showcase-card"><span class="showcase-card__kicker">초1 오후 한눈에 · 실제 학교 자료</span><strong>${escapeHtml(school.name)}</strong><small>${escapeHtml(days)}${school.careEnd ? `, 돌봄 ~${escapeHtml(school.careEnd)}` : ''}</small></a>`
 })() : ''
+const previewHtml = `<section class="home-shelf home-preview" aria-label="${escapeHtml(copy.previewLabel)}"><p class="home-day__static">${escapeHtml(copy.dayAlt)}</p>${showcaseHtml}</section>`
 
 const homeBody = [
   '<section class="app-destination app-page home-page home-page--worries" aria-labelledby="home-title">',
@@ -121,10 +127,8 @@ const homeBody = [
   `<div class="home-hero__actions home-hero__actions--tiles"><a class="home-action home-action--primary" href="/timetable?face=week"><span class="home-art" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.timetableAction)}</span></a><a class="home-action" href="/map"><span class="home-art home-art--map" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.assignmentAction)}</span></a></div>`,
   '</div></div>',
   '<div class="home-page__inner home-page__body">',
-  // 앱은 '하루 일정 예시'를 그림으로 그린다(GapMapExample). 정적 홈은 같은 제목과 그림 설명만 둔다.
-  `<section class="home-shelf home-day" aria-labelledby="home-day-title"><div class="home-shelf__head"><h2 id="home-day-title">${escapeHtml(copy.dayTitle)}</h2><small>${escapeHtml(copy.dayLead)}</small></div><p class="home-day__static">${escapeHtml(copy.dayAlt)}</p></section>`,
+  previewHtml,
   worriesHtml,
-  showcaseHtml,
   // The guide list itself lives under /guide since 2026-10-04; the home links to it,
   // as the app does, rather than repeat it.
   '<div class="home-links">',

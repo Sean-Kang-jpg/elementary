@@ -37,9 +37,9 @@ export function SchoolMapArt() {
           <rect x="98" y="12" width="10" height="9" rx="1.5" />
           <rect x="100" y="60" width="9" height="11" rx="1.5" />
         </g>
-        <rect x="30" y="49" width="10" height="9" rx="1.5" fill="#3d6fd6" />
-        <path d="M39 49 L 53 31" stroke="#3d6fd6" strokeWidth="1.5" strokeDasharray="2.5 2" fill="none" />
-        <g transform="translate(48 8)">
+        <rect x="30" y="47" width="10" height="9" rx="1.5" fill="#3d6fd6" />
+        <path d="M39 47 L 54 38" stroke="#3d6fd6" strokeWidth="1.5" strokeDasharray="2.5 2" fill="none" />
+        <g transform="translate(48 16)">
           <path d="M8 0 C 3.6 0 0 3.5 0 7.8 C 0 13.6 8 21 8 21 C 8 21 16 13.6 16 7.8 C 16 3.5 12.4 0 8 0 Z" fill="#c94f3a" />
           <circle cx="8" cy="8" r="3.4" fill="#fff" />
         </g>
