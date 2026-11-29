@@ -486,15 +486,16 @@ try {
   const showcaseAvailable = run(['eval', "fetch('/home-showcase.json').then(response => response.json()).then(data => Boolean(data?.school)).catch(() => false)"], { quiet: true })
   if (showcaseAvailable.includes('true')) {
     if (!builtHome.includes('초1 오후 한눈에 · 실제 학교 자료')) throw new Error('static home must list the real-school afternoon in the example panel')
-    await waitFor("document.querySelectorAll('.home-preview [role=tab]').length === 2 && document.querySelector('#home-preview-tab-day')?.getAttribute('aria-selected') === 'true'", 'example panel has two tabs and opens on 하루 일정')
+    await waitFor("!document.querySelector('.home-preview [role=tab]') && document.querySelector('#home-preview-day[data-active]') && document.querySelector('.home-hero__actions .home-action--primary')?.getAttribute('href')?.startsWith('/timetable')", 'example panel has no tabs, opens on 하루 일정 with the timetable button highlighted')
     const stageHeight = "document.querySelector('.home-preview__stage').getBoundingClientRect().height"
     const before = run(['eval', stageHeight], { quiet: true }).trim()
-    run(['eval', "document.querySelector('#home-preview-tab-school').click(); 'school tab'"], { quiet: true })
-    await waitFor("document.querySelector('#home-preview-school[data-active] [data-testid=home-school-example] .showcase-seg--custom') && /방과후 \\d+과목/.test(document.querySelector('[data-testid=home-school-example] .showcase-day__head')?.textContent || '') && document.querySelector('#home-preview-day:not([data-active])') && (window.__ANALYTICS_LOG__ || []).some(event => event.event === 'home_preview_switch' && event.params.view === 'school' && event.params.via === 'tab')", 'school tab shows the real-school afternoon with 맞춤형 lanes and records home_preview_switch')
+    // Hovering the 배정 학교 찾기 button switches the picture and moves the highlight (React listens to mouseover for onMouseEnter).
+    run(['eval', "document.querySelectorAll('.home-hero__actions .home-action')[1].dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); 'hover school button'"], { quiet: true })
+    await waitFor("document.querySelector('#home-preview-school[data-active] [data-testid=home-school-example] .showcase-seg--custom') && /(저학년|방과후) \\d+과목/.test(document.querySelector('[data-testid=home-school-example] .showcase-day__head')?.textContent || '') && document.querySelector('#home-preview-day:not([data-active])') && document.querySelectorAll('.home-hero__actions .home-action')[1].classList.contains('home-action--primary') && (window.__ANALYTICS_LOG__ || []).some(event => event.event === 'home_preview_switch' && event.params.view === 'school' && event.params.via === 'hover')", 'hovering 배정 학교 찾기 shows the real-school afternoon, moves the highlight and records home_preview_switch via=hover')
     const after = run(['eval', stageHeight], { quiet: true }).trim()
     if (before !== after) throw new Error(`example panel height changed on switch: ${before} -> ${after}`)
     process.stdout.write('PASS: example panel keeps its height when switching\n')
-    run(['eval', "document.querySelector('#home-preview-tab-day').click(); 'day tab'"], { quiet: true })
+    run(['eval', "document.querySelectorAll('.home-hero__actions .home-action')[0].dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); 'hover timetable button'"], { quiet: true })
   } else {
     process.stdout.write('SKIP: app examples are omitted because /home-showcase.json is unavailable here\n')
   }

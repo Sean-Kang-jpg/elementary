@@ -9,6 +9,15 @@
 .home-action--primary { border-color: #c94f3a; }
 .home-action--primary .home-action__label { background: #c94f3a; color: #fff; }
 .home-action:active { transform: translateY(1px); }
+/* 강조는 지금 보이는 미리보기 쪽 버튼으로 옮겨 간다(HomePage.tsx homeActionClass). */
+.home-action, .home-action__label { transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
+/* 마우스 hover 표시(운영엔 :hover 규칙이 없었다). 터치 기기는 hover가 남아 붙지 않게 (hover: hover)에서만. */
+@media (hover: hover) {
+  .home-action:hover { border-color: #c94f3a; box-shadow: 0 6px 16px rgba(120, 70, 40, 0.14); transform: translateY(-1px); }
+  .home-action--primary:hover .home-action__label { background: #b4432f; }
+  .home-action:hover:active { transform: translateY(1px); }
+}
+@media (prefers-reduced-motion: reduce) { .home-action, .home-action__label { transition: none; } }
 
 .home-art { position: relative; display: block; height: 92px; background: #fbf7f2; }
 .home-art--map { background: #f3efe6; }
@@ -42,15 +51,16 @@
 .home-page__footer a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* 버튼 아래 그림 하나 — '하루 일정' / '우리 학교 오후'(2026-11-29). 두 그림을 같은 칸에 겹쳐 높이가 출렁이지 않는다. */
-.home-preview__tabs { display: inline-flex; gap: 4px; margin: 0 0 8px; padding: 3px; border-radius: 999px; background: #f3ede7; }
-.home-preview__tabs button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #6b625a; font-size: 13px; font-weight: 800; cursor: pointer; }
-.home-preview__tabs button[aria-selected=true] { background: #fff; color: #272720; box-shadow: 0 1px 3px rgba(60, 40, 20, 0.14); }
-.home-preview__tabs button:focus-visible { outline: 2px solid #c94f3a; outline-offset: 2px; }
 .home-preview__stage { display: grid; }
 .home-preview__panel { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; transition: opacity 0.18s ease, visibility 0s linear 0.18s; }
 .home-preview__panel[data-active] { opacity: 1; visibility: visible; transition: opacity 0.18s ease, visibility 0s; }
 .home-preview__panel .showcase-card { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .home-preview__panel, .home-preview__panel[data-active] { transition: none; } }
+/* hover가 없는 기기(휴대폰·태블릿): 그림 위 탭을 뺐으므로(11-29) 두 그림을 차례로 세로로 보여 준다. 전환·상태 없음. */
+@media (hover: none), (pointer: coarse) {
+  .home-preview__stage { gap: 12px; }
+  .home-preview__panel, .home-preview__panel[data-active] { grid-area: auto; opacity: 1; visibility: visible; transition: none; }
+}
 
 /* '초1 오후 한눈에' — 요일마다 머리줄(하교·강좌 수·돌봄)과 이름이 칸 안에 든 막대. 색은 학교 상세와 같다. */
 .home-preview__panel .showcase-card .showcase-days { flex: 1; align-content: space-evenly; }
@@ -59,23 +69,33 @@
 .showcase-day__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 12px; line-height: 1.35; color: var(--warm-muted); }
 .showcase-day__head b { color: var(--warm-text); font-size: 13px; }
 .showcase-day__head em { font-style: normal; font-weight: 750; font-size: 11px; color: #4a4038; }
-.showcase-day__head em::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: 0; }
-.showcase-day__head em[data-kind=after]::before { background: #f59e0b; }
-.showcase-day__head em[data-kind=custom]::before { background: #10b981; }
-.showcase-day__head em[data-kind=care]::before { background: #e0e7ff; box-shadow: inset 0 0 0 1px #818cf8; }
-.showcase-day__head em[data-missing] { color: #9a8f85; font-weight: 600; }
-.showcase-day__bar { position: relative; display: grid; grid-template-rows: repeat(3, 17px); gap: 2px; border-radius: 4px; background: #f6f1ec; }
+.showcase-day__head em::before, .showcase-legend-row em::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: 0; }
+.showcase-day__head em[data-kind=after]::before, .showcase-legend-row em[data-kind=after]::before { background: #f59e0b; }
+.showcase-day__head em[data-kind=wide]::before, .showcase-legend-row em[data-kind=wide]::before { background: repeating-linear-gradient(135deg, #f5b955 0 2px, #fde7bf 2px 4px); }
+.showcase-day__head em[data-kind=custom]::before, .showcase-legend-row em[data-kind=custom]::before { background: #10b981; }
+.showcase-day__head em[data-kind=care]::before, .showcase-legend-row em[data-kind=care]::before { background: #e0e7ff; box-shadow: inset 0 0 0 1px #818cf8; }
+.showcase-day__head em[data-missing], .showcase-legend-row em[data-missing] { color: #9a8f85; font-weight: 600; }
+.showcase-day__bar { position: relative; display: grid; grid-template-rows: repeat(4, 17px); gap: 2px; border-radius: 4px; background: #f6f1ec; }
 .showcase-day__lane { position: relative; }
 .showcase-seg { position: absolute; top: 0; bottom: 0; container-type: inline-size; display: flex; align-items: center; overflow: hidden; border-radius: 3px; }
-.showcase-seg b { padding: 0 4px; font-size: 11px; font-weight: 800; line-height: 1; white-space: nowrap; }
-.showcase-seg__short { display: none; }
-@container (max-width: 44px) { .showcase-seg__full { display: none; } .showcase-seg__short { display: inline; } }
+.showcase-seg b { min-width: 0; padding: 0 4px; font-size: 11px; font-weight: 800; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.showcase-seg__full { display: block; overflow: hidden; text-overflow: ellipsis; }
+.showcase-seg__short { display: none; overflow: hidden; text-overflow: ellipsis; }
+/* 레인 이름표: 첫 칸에서 막대 끝까지. 실제 강좌 이름(A안)이 칸보다 길어도 잘리지 않는다 */
+.showcase-lane-label { position: absolute; top: 0; bottom: 0; right: 0; z-index: 2; container-type: inline-size; display: flex; align-items: center; min-width: 0; pointer-events: none; }
+.showcase-lane-label b { min-width: 0; padding: 0 4px; font-size: 11px; font-weight: 800; line-height: 1; white-space: nowrap; color: #3d2600; }
+.showcase-day__lane[data-lane=wide] .showcase-lane-label b { color: #6b3d00; }
+.showcase-day__lane[data-lane=custom] .showcase-lane-label b { color: #03311f; }
+/* 이름 칸: 넓으면 1~2개(+외 N), 좁으면 1개(+외 N), 아주 좁으면 글자를 뺀다 */
+@container (max-width: 150px) { .showcase-seg__full { display: none; } .showcase-seg__short { display: block; } }
 @container (max-width: 22px) { .showcase-seg b { display: none; } }
 .showcase-seg--class { z-index: 1; background: #d1d5db; color: #374151; }
 .showcase-seg--care { background: #e0e7ff; box-shadow: inset 0 0 0 1px #818cf8; color: #3730a3; }
 .showcase-seg--after { background: #f59e0b; color: #3d2600; }
-.showcase-seg--after-wide { background: repeating-linear-gradient(135deg, #fcd9a0 0 3px, #fdecc8 3px 6px); }
+.showcase-seg--after-wide { background: repeating-linear-gradient(135deg, #fcd9a0 0 3px, #fdecc8 3px 6px); box-shadow: inset 0 0 0 1px #f0b860; color: #6b3d00; }
 .showcase-seg--custom { background: #10b981; color: #03311f; }
+.showcase-legend-row { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; line-height: 1.35; }
+.showcase-legend-row em { font-style: normal; font-weight: 750; color: #4a4038; white-space: nowrap; }
 .showcase-axis { position: relative; display: block; height: 16px; margin: 2px 0 0; color: #9a8f85; font-size: 11px; font-weight: 700; }
 .showcase-axis span { position: absolute; transform: translateX(-50%); }
 .showcase-axis span:first-child { transform: none; }
