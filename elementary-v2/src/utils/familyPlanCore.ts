@@ -16,9 +16,13 @@ export const isLegacyTimelinePath = (pathname: string, search: string): boolean 
   return pathname === '/timetable' && query.get('face') === 'timeline' && !query.get('school')
 }
 
-/** 옛 주소를 새 주소로. 다른 질의(`?item=` 등)는 그대로 둔다. 옮길 주소가 아니면 null. */
+/**
+ * 옛 주소를 새 주소로. 다른 질의(`?item=` 등)는 그대로 둔다. 옮길 주소가 아니면 null.
+ * Vercel 308은 원래 질의를 붙여 보내므로 `/my/plan?face=timeline`으로 도착한다 — 남은 `face`도 지운다.
+ */
 export const legacyPlanTarget = (pathname: string, search: string): string | null => {
-  if (!isLegacyTimelinePath(pathname, search)) return null
+  const leftover = pathname === PLAN_TIMELINE_PATH && new URLSearchParams(search).has('face')
+  if (!leftover && !isLegacyTimelinePath(pathname, search)) return null
   const query = new URLSearchParams(search)
   query.delete('face')
   const rest = query.toString()
