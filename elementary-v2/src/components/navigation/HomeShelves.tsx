@@ -48,7 +48,6 @@ export default function HomeShelves({ onNavigate }: { onNavigate: (path: string)
   const date = card?.deadline && card.dday !== null ? nextDateOf(card.deadline, now) : null
   return (
     <>
-      {showcase && <ShowcaseRow showcase={showcase} go={go} />}
       {card && (
         <section className="home-shelf home-worries" aria-labelledby="home-worries-title">
           <div className="home-shelf__head"><h2 id="home-worries-title">{shelves.worries.title}</h2></div>
@@ -76,6 +75,8 @@ export default function HomeShelves({ onNavigate }: { onNavigate: (path: string)
           </ul>
         </section>
       )}
+      {/* 실제 학교 자료 예시는 '지금 챙길 것' 아래(2026-11-29 대표님 — 위에는 '하루 일정 예시' 그림이 온다) */}
+      {showcase && <ShowcaseRow showcase={showcase} go={go} />}
     </>
   )
 }

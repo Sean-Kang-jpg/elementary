@@ -118,11 +118,13 @@ const homeBody = [
   `<p class="home-page__brand">${escapeHtml(copy.brand)}</p>`,
   `<h1 id="home-title">${escapeHtml(copy.title)}</h1>`,
   `<p class="home-page__lead">${escapeHtml(copy.lead)}</p>`,
-  `<div class="home-hero__actions"><a class="my-button my-button--primary" href="/timetable?face=week">${escapeHtml(copy.timetableAction)}</a><a class="my-button" href="/map">${escapeHtml(copy.assignmentAction)}</a></div>`,
+  `<div class="home-hero__actions home-hero__actions--tiles"><a class="home-action home-action--primary" href="/timetable?face=week"><span class="home-art" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.timetableAction)}</span></a><a class="home-action" href="/map"><span class="home-art home-art--map" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.assignmentAction)}</span></a></div>`,
   '</div></div>',
   '<div class="home-page__inner home-page__body">',
-  showcaseHtml,
+  // 앱은 '하루 일정 예시'를 그림으로 그린다(GapMapExample). 정적 홈은 같은 제목과 그림 설명만 둔다.
+  `<section class="home-shelf home-day" aria-labelledby="home-day-title"><div class="home-shelf__head"><h2 id="home-day-title">${escapeHtml(copy.dayTitle)}</h2><small>${escapeHtml(copy.dayLead)}</small></div><p class="home-day__static">${escapeHtml(copy.dayAlt)}</p></section>`,
   worriesHtml,
+  showcaseHtml,
   // The guide list itself lives under /guide since 2026-10-04; the home links to it,
   // as the app does, rather than repeat it.
   '<div class="home-links">',

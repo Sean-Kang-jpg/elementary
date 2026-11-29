@@ -1,9 +1,12 @@
-import { BookOpen, HelpCircle } from 'lucide-react'
+import { ArrowRight, BookOpen, HelpCircle } from 'lucide-react'
 import { followLink } from '../content/contentLinks'
 import { planPath, VIEW_PATHS } from '../../utils/urlState'
 import { track } from '../../utils/analytics'
 import copy from '../../content/home.json'
 import HomeShelves from './HomeShelves'
+import GapMapExample, { HOME_DAY } from './GapMapExample'
+import { SchoolMapArt, TimetableArt } from './HomeActionArt'
+import '../../styles/timetable-gap-map.css'
 
 interface HomePageProps {
   onNavigate: (path: string) => void
@@ -13,6 +16,11 @@ interface HomePageProps {
 export default function HomePage({ onNavigate, entryYear }: HomePageProps) {
   const guideList = entryYear ? `${VIEW_PATHS.guide}?year=${entryYear}` : VIEW_PATHS.guide
   const week = planPath('week')
+  const openWeek = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    track('home_shelf_click', { shelf: 'banner', item: 'timetable' })
+    followLink(event, week, onNavigate)
+  }
+  const openMap = (event: React.MouseEvent<HTMLAnchorElement>) => followLink(event, VIEW_PATHS.map, onNavigate)
 
   return (
     <section className="app-destination app-page home-page home-page--worries" aria-labelledby="home-title">
@@ -21,17 +29,27 @@ export default function HomePage({ onNavigate, entryYear }: HomePageProps) {
           <p className="home-page__brand">{copy.brand}</p>
           <h1 id="home-title">{copy.title}</h1>
           <p className="home-page__lead">{copy.lead}</p>
-          <div className="home-hero__actions">
-            <a className="my-button my-button--primary" href={week} onClick={(event) => {
-              track('home_shelf_click', { shelf: 'banner', item: 'timetable' })
-              followLink(event, week, onNavigate)
-            }}>{copy.timetableAction}</a>
-            <a className="my-button" href={VIEW_PATHS.map} onClick={(event) => followLink(event, VIEW_PATHS.map, onNavigate)}>{copy.assignmentAction}</a>
+          <div className="home-hero__actions home-hero__actions--tiles">
+            <a className="home-action home-action--primary" href={week} onClick={openWeek}>
+              <TimetableArt />
+              <span className="home-action__label">{copy.timetableAction}<ArrowRight size={16} strokeWidth={2.6} aria-hidden="true" /></span>
+            </a>
+            <a className="home-action" href={VIEW_PATHS.map} onClick={openMap}>
+              <SchoolMapArt />
+              <span className="home-action__label">{copy.assignmentAction}<ArrowRight size={16} strokeWidth={2.6} aria-hidden="true" /></span>
+            </a>
           </div>
         </div>
       </div>
 
       <div className="home-page__inner home-page__body">
+        <section className="home-shelf home-day" aria-labelledby="home-day-title">
+          <div className="home-shelf__head">
+            <h2 id="home-day-title">{copy.dayTitle}</h2>
+            <small>{copy.dayLead}</small>
+          </div>
+          <GapMapExample sample={HOME_DAY} compact testId="home-day-example" />
+        </section>
         <HomeShelves onNavigate={onNavigate} />
 
         <div className="home-links">

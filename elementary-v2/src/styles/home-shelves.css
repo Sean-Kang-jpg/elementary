@@ -216,7 +216,7 @@
   flex-wrap: wrap;
   gap: 2px 8px;
   color: var(--warm-muted);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .showcase-legend i {

@@ -461,6 +461,9 @@ try {
   await waitFor("document.querySelector('.home-hero__actions')", 'home shows its two primary routes')
   assertPage("document.querySelectorAll('.worry-item').length <= 1 && !document.querySelector('.plan-summary')", 'home displays at most one seasonal card')
   const builtHome = staticHome
+  if (!builtHome.includes('id="home-day-title">하루 일정 예시</h2>') || !builtHome.includes('home-hero__actions--tiles')) throw new Error('static home must carry the picture CTAs and the 하루 일정 예시 heading')
+  await waitFor("document.querySelector('[data-testid=home-day-example] .gap-example__tag')?.textContent === '예시' && document.querySelectorAll('[data-testid=home-day-example] .gap-example__block[data-kind=academy]').length >= 2 && document.querySelector('[data-testid=home-day-example] .gap-example__move') && document.querySelector('[data-testid=home-day-example] .gap-example__line--home') && !document.querySelector('[data-testid=home-day-example] :is(a,button,input)')", 'home day example shows academies, travel and pickup, marked 예시 and not editable')
+  assertPage("(() => { const order = ['home-day-title', 'home-worries-title', 'home-showcase-title'].map(id => document.getElementById(id)).filter(Boolean); return order[0]?.id === 'home-day-title' && order.every((el, i) => i === 0 || (order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) })()", 'home order: day example, then seasonal card, then real-school example')
   const staticLinks = builtHome.match(/<div class="home-secondary-links">(.*?)<\/div>/)?.[1]
   if (!staticLinks || builtHome.includes('class="home-page__card"')) throw new Error('static home must use compact secondary links')
   const expectedLinks = [...staticLinks.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map(match => [match[1], match[2]])
