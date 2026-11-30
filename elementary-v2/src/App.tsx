@@ -65,7 +65,7 @@ interface ConnectionStatus {
 }
 
 /**
- * 옛 입학까지 주소(`/timetable?face=timeline`)를 `/my/plan`으로 바꾼다(#32). 다른 질의(`?item=` 등)는 그대로 둔다.
+ * 옛 입학까지 주소(`/timetable?face=timeline`, `/my/plan`)를 `/guide/plan`으로 바꾼다(#32). 다른 질의(`?item=` 등)는 그대로 둔다.
  * 서버(vercel.json)가 먼저 보내지만, 앱 안 링크·뒤로 가기·로컬 서버에서도 같은 주소가 되도록 화면을 고르기 전에 부른다.
  */
 const replaceLegacyPlanUrl = () => {
@@ -533,8 +533,8 @@ function MapApplication() {
 
   // 학습 준비 메뉴는 2026-10-21에 없어졌다(메뉴 넷: 학교 찾기·입학 준비·시간표·앞마당). /learn과 그 글은
   // 주소를 지키고 입학 준비 아래에 둔다. 글은 앞마당의 '어디초 소식'으로도 보인다.
-  // 입학까지는 MY 아래 화면이다(#32): 아래 메뉴의 우리집 일정이 아니라 위의 MY가 켜진다.
-  const navView: AppView = view === 'learn' ? 'guide' : view === 'timetable' && planFace === 'timeline' ? 'my' : view
+  // 입학까지는 입학 준비 아래 화면이다(#32 재설계): 있는 동안 아래 메뉴의 입학 준비가 켜진다.
+  const navView: AppView = view === 'learn' ? 'guide' : view === 'timetable' && planFace === 'timeline' ? 'guide' : view
 
   return (
     <MainLayout sidebar={<FilterPanel />} activeView={navView} onNavigate={(path) => navigate(path, 'nav')}>

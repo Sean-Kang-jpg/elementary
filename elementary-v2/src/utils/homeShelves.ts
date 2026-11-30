@@ -1,4 +1,5 @@
 // 홈 고민 목록. scripts/build-shell-pages.mjs의 worryCards()와 규칙을 함께 바꾼다.
+import type { ShowcaseWindow } from './showcaseLabels'
 
 export interface WorryItem {
   id: string
@@ -73,12 +74,12 @@ export interface ShowcaseDay {
   label: string
   dismissal: string | null
   afterschoolEnd: string | null
-  /** 저학년 방과후 창, 겹친 창은 합친 것. 옛 스냅샷에는 없다. */
-  afterschool?: Array<[string, string]>
+  /** 저학년 방과후 창, 겹친 창은 합친 것. 세 번째 값은 그 창의 실제 강좌 이름. 옛 스냅샷에는 없다. */
+  afterschool?: ShowcaseWindow[]
   /** 맞춤형 프로그램 창. */
-  custom?: Array<[string, string]>
+  custom?: ShowcaseWindow[]
   /** 전학년 방과후 창(1학년 포함, 고학년 위주). */
-  afterschoolWide?: Array<[string, string]>
+  afterschoolWide?: ShowcaseWindow[]
   /** 그 요일 1학년 방과후·맞춤형 강좌 수. 강좌 자료가 없으면 null. */
   afterschoolCourses?: number | null
   customCourses?: number | null

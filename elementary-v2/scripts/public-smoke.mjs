@@ -322,19 +322,25 @@ const assertHomeAndShellSplit = async () => {
     throw new Error('/timetable does not carry the approved title over the app root')
   }
   process.stdout.write('PASS: /timetable carries the approved title and mounts the app\n')
-  // #32: the old 입학까지 address answers with a permanent redirect to /my/plan, which is served the app shell.
+  // #32: the old 입학까지 addresses answer with a permanent redirect to /guide/plan, which is served the app shell.
   const legacy = await fetch(new URL('/timetable?face=timeline&item=guide-smoke', baseUrl).toString(), { redirect: 'manual' })
-  if (![301, 308].includes(legacy.status) || !/\/my\/plan\?(.*&)?item=guide-smoke/.test(legacy.headers.get('location') || '')) {
-    throw new Error(`/timetable?face=timeline does not redirect to /my/plan (status ${legacy.status}, ${legacy.headers.get('location')})`)
+  if (![301, 308].includes(legacy.status) || !/\/guide\/plan\?(.*&)?item=guide-smoke/.test(legacy.headers.get('location') || '')) {
+    throw new Error(`/timetable?face=timeline does not redirect to /guide/plan (status ${legacy.status}, ${legacy.headers.get('location')})`)
   }
-  process.stdout.write('PASS: /timetable?face=timeline redirects to /my/plan and keeps ?item=\n')
-  for (const appPath of ['/map', '/my', '/my/plan', '/favorites', '/admin/etl']) {
+  const myPlan = await fetch(new URL('/my/plan?item=guide-smoke', baseUrl).toString(), { redirect: 'manual' })
+  if (![301, 308].includes(myPlan.status) || !/\/guide\/plan\?item=guide-smoke$/.test(myPlan.headers.get('location') || '')) {
+    throw new Error(`/my/plan does not redirect to /guide/plan (status ${myPlan.status}, ${myPlan.headers.get('location')})`)
+  }
+  process.stdout.write('PASS: /timetable?face=timeline and /my/plan redirect to /guide/plan and keep ?item=\n')
+  // Vercel keeps the original query on the redirect, so the app drops the leftover face itself.
+
+  for (const appPath of ['/map', '/my', '/guide/plan', '/favorites', '/admin/etl']) {
     const body = await (await fetch(new URL(appPath, baseUrl).toString())).text()
     if (/rel="canonical"/.test(body) || !body.includes('<div id="root"></div>')) {
       throw new Error(`${appPath} is not served the app shell - it names an address or carries prerendered content`)
     }
   }
-  process.stdout.write('PASS: /map, /my, /my/plan, /favorites and /admin/etl are served the app shell, not the home\n')
+  process.stdout.write('PASS: /map, /my, /guide/plan, /favorites and /admin/etl are served the app shell, not the home\n')
 
   // The shell is rewritten only to the screens the app has (vercel.json). An address
   // that names nothing must answer 404, not the shell with 200 (docs/seo, soft 404).
@@ -455,12 +461,12 @@ try {
   const profile = { entryYear: new Date().getFullYear() + 1, interest: ['public'], moving: 'none' }
   run(['eval', `localStorage.setItem('wherecho:profile-v1', ${JSON.stringify(JSON.stringify(profile))}); localStorage.removeItem('wherecho:checklist-v1'); localStorage.setItem('wherecho:family-plan-v1', ${JSON.stringify(JSON.stringify(returning))}); 'UX-18 returning family'`], { quiet: true })
   run(['open', new URL('/timetable?face=timeline', baseUrl).toString()])
-  await waitFor("location.pathname === '/my/plan' && !location.search.includes('face=') && document.querySelector('.app-topbar__my[aria-current=page]')", '#32 the old 입학까지 address lands on /my/plan under MY')
+  await waitFor("location.pathname === '/guide/plan' && !location.search.includes('face=') && document.querySelector('.app-gnb__item--active')?.getAttribute('href') === '/guide'", '#32 the old 입학까지 address lands on /guide/plan under 입학 준비')
   await waitFor("document.querySelector('[data-testid=plan-changes]')?.innerText.includes('스모크 지난 일') && document.querySelector('[data-testid=plan-changes]').innerText.includes('스모크 다가온 일')", 'UX-18 a returning family sees what passed and what came near since the last visit')
   run(['eval', "document.querySelector('[data-testid=plan-changes] .plan-changes__done').click(); 'UX-18 done'"], { quiet: true })
   await waitFor("JSON.parse(localStorage.getItem('wherecho:checklist-v1') || '{}')['smoke-missed'] === true && !document.querySelector('[data-testid=plan-changes]').innerText.includes('스모크 지난 일')", 'UX-18 marking a passed item done records it and drops it from the note')
-  run(['open', new URL('/my/plan', baseUrl).toString()])
-  await waitFor("document.querySelector('#timetable-title')?.textContent === '입학까지' && document.querySelector('.plan-back[href=\"/my\"]') && !document.querySelector('.plan-faces')", 'UX-18 the plan page reopens under MY')
+  run(['open', new URL('/guide/plan', baseUrl).toString()])
+  await waitFor("document.querySelector('#timetable-title')?.textContent === '입학까지' && document.querySelector('.plan-back[href=\"/guide\"]') && !document.querySelector('.plan-faces')", 'UX-18 the plan page reopens under 입학 준비')
   assertPage("!document.querySelector('[data-testid=plan-changes]')", 'UX-18 the same changes are not announced twice')
   run(['eval', "document.querySelector('.roadmap__leave[aria-label=\"스모크 다가온 일 일정에서 빼기\"]').click(); 'leave pinned'"], { quiet: true })
   await waitFor("document.querySelector('.roadmap__undo') && !JSON.parse(localStorage.getItem('wherecho:family-plan-v1')).pinned.some(p => p.id === 'smoke-near')", 'a pinned item can be taken out of the plan, with undo')
@@ -484,15 +490,16 @@ try {
   const showcaseAvailable = run(['eval', "fetch('/home-showcase.json').then(response => response.json()).then(data => Boolean(data?.school)).catch(() => false)"], { quiet: true })
   if (showcaseAvailable.includes('true')) {
     if (!builtHome.includes('초1 오후 한눈에 · 실제 학교 자료')) throw new Error('static home must list the real-school afternoon in the example panel')
-    await waitFor("document.querySelectorAll('.home-preview [role=tab]').length === 2 && document.querySelector('#home-preview-tab-day')?.getAttribute('aria-selected') === 'true'", 'example panel has two tabs and opens on 하루 일정')
+    await waitFor("!document.querySelector('.home-preview [role=tab]') && document.querySelector('#home-preview-day[data-active]') && document.querySelector('.home-hero__actions .home-action--primary')?.getAttribute('href')?.startsWith('/timetable')", 'example panel has no tabs, opens on 하루 일정 with the timetable button highlighted')
     const stageHeight = "document.querySelector('.home-preview__stage').getBoundingClientRect().height"
     const before = run(['eval', stageHeight], { quiet: true }).trim()
-    run(['eval', "document.querySelector('#home-preview-tab-school').click(); 'school tab'"], { quiet: true })
-    await waitFor("document.querySelector('#home-preview-school[data-active] [data-testid=home-school-example] .showcase-seg--custom') && /방과후 \\d+과목/.test(document.querySelector('[data-testid=home-school-example] .showcase-day__head')?.textContent || '') && document.querySelector('#home-preview-day:not([data-active])') && (window.__ANALYTICS_LOG__ || []).some(event => event.event === 'home_preview_switch' && event.params.view === 'school' && event.params.via === 'tab')", 'school tab shows the real-school afternoon with 맞춤형 lanes and records home_preview_switch')
+    // Hovering the 배정 학교 찾기 button switches the picture and moves the highlight (React listens to mouseover for onMouseEnter).
+    run(['eval', "document.querySelectorAll('.home-hero__actions .home-action')[1].dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); 'hover school button'"], { quiet: true })
+    await waitFor("document.querySelector('#home-preview-school[data-active] [data-testid=home-school-example] .showcase-seg--custom') && /(저학년|방과후) \\d+과목/.test(document.querySelector('[data-testid=home-school-example] .showcase-day__head')?.textContent || '') && document.querySelector('#home-preview-day:not([data-active])') && document.querySelectorAll('.home-hero__actions .home-action')[1].classList.contains('home-action--primary') && (window.__ANALYTICS_LOG__ || []).some(event => event.event === 'home_preview_switch' && event.params.view === 'school' && event.params.via === 'hover')", 'hovering 배정 학교 찾기 shows the real-school afternoon, moves the highlight and records home_preview_switch via=hover')
     const after = run(['eval', stageHeight], { quiet: true }).trim()
     if (before !== after) throw new Error(`example panel height changed on switch: ${before} -> ${after}`)
     process.stdout.write('PASS: example panel keeps its height when switching\n')
-    run(['eval', "document.querySelector('#home-preview-tab-day').click(); 'day tab'"], { quiet: true })
+    run(['eval', "document.querySelectorAll('.home-hero__actions .home-action')[0].dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); 'hover timetable button'"], { quiet: true })
   } else {
     process.stdout.write('SKIP: app examples are omitted because /home-showcase.json is unavailable here\n')
   }
@@ -532,11 +539,12 @@ try {
       button.click()
       return 'C-08 first seasonal item added'
     })()`])
-    await waitFor("location.pathname === '/' && document.querySelector('.worry-item:has([data-testid=add-to-plan-button]) [data-testid=add-to-plan-button]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('.worry-item:has([data-testid=add-to-plan-button]) [data-testid=add-to-plan-button]')?.getAttribute('aria-label').endsWith('우리집 일정에 있어요')", 'C-08 add confirms stored state without opening the card link')
-    run(['click', '.app-gnb a[href="/timetable"]'], { quiet: true })
-    // C안: 시간표 화면에는 입학까지 탭이 없다. MY와 같은 주소로 같은 앱 안에서 이동한다(분석 기록 유지).
-    run(['eval', "history.pushState({}, '', '/my/plan'); dispatchEvent(new PopStateEvent('popstate')); 'C-08 to timeline'"], { quiet: true })
-    await waitFor("location.pathname === '/my/plan' && [...document.querySelectorAll('[aria-labelledby=pinned-plan-title] [data-plan-item]')].some(node => node.dataset.planItem === window.__C08_ITEM__.id && node.querySelector('a')?.getAttribute('href') === window.__C08_ITEM__.href)", 'C-08 the same pinned item and guide appear in the family-plan timeline')
+    await waitFor("location.pathname === '/' && document.querySelector('.worry-item:has([data-testid=add-to-plan-button]) [data-testid=add-to-plan-button]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('.worry-item:has([data-testid=add-to-plan-button]) [data-testid=add-to-plan-button]')?.getAttribute('aria-label').endsWith('입학까지 할 일에 있어요')", 'C-08 add confirms stored state without opening the card link')
+    // #32: 입학까지로 들어가는 길은 입학 준비 메뉴의 첫 카드다. 같은 앱 안에서 이동한다(분석 기록 유지).
+    run(['click', '.app-gnb a[href="/guide"]'], { quiet: true })
+    await waitFor("document.querySelector('[data-testid=guide-plan-link]')?.getAttribute('href') === '/guide/plan'", 'C-08 입학 준비 leads with the 입학까지 card')
+    run(['click', '[data-testid=guide-plan-link]'], { quiet: true })
+    await waitFor("location.pathname === '/guide/plan' && [...document.querySelectorAll('[aria-labelledby=pinned-plan-title] [data-plan-item]')].some(node => node.dataset.planItem === window.__C08_ITEM__.id && node.querySelector('a')?.getAttribute('href') === window.__C08_ITEM__.href)", 'C-08 the same pinned item and guide appear in the family-plan timeline')
     assertPage("(() => { const events = (window.__ANALYTICS_LOG__ || []).filter(entry => entry.event === 'plan_item_add'); return events.length === 1 && events[0].params.from === 'home_worry' && events[0].params.item_id === window.__C08_ITEM__.id })()", 'C-08 records one home_worry plan_item_add for the card ID')
     run(['eval', "document.querySelector('.app-topbar__home').click(); 'C-08 home again'"])
     await waitFor("document.querySelector('.worry-item:has([data-testid=add-to-plan-button]) [data-testid=add-to-plan-button]')?.getAttribute('aria-pressed') === 'true'", 'C-08 remounted home reads the saved pin')
@@ -984,7 +992,7 @@ try {
   // The entry year decides which stage leads. 2-3 years out is planning a move;
   // the year of entry is the admission procedure. The family's setup lives in MY
   // (2026-10-04); it folds the picker away once a year is saved and 바꾸기 brings it back.
-  // Since UX-26 (2026-11-01) the roadmap itself is 우리집 일정's 입학까지 face, and MY links there.
+  // Since #32 (2026-11-29) the roadmap is 입학까지 under 입학 준비; MY keeps only the setup and no longer links there.
   run(['open', new URL('/my', baseUrl).toString()])
   await waitFor("document.querySelector('#my-title')", 'MY opens')
   run(['eval', "document.querySelector('.hub-profile__edit')?.click(); 'picker shown'"])
@@ -992,20 +1000,22 @@ try {
   run(['eval', "const chip = document.querySelectorAll('.year-chip')[2]; sessionStorage.setItem('smoke-year', chip.querySelector('strong').textContent.slice(0, 4)); chip.click(); 'picked the furthest year'"])
   await waitFor(
     "document.querySelector('.hub-profile')?.textContent.includes(sessionStorage.getItem('smoke-year'))"
-    + " && !document.querySelector('.roadmap') && document.querySelector('a.my-plan-link')?.getAttribute('href') === '/my/plan'",
-    'MY keeps the chosen year and points to 우리집 일정 instead of carrying the roadmap',
+    + " && !document.querySelector('.roadmap') && !document.querySelector('a[href=\"/guide/plan\"], a[href=\"/my/plan\"], a[href*=\"face=timeline\"]')",
+    'MY keeps the chosen year, carries no roadmap and no longer links to 입학까지',
   )
-  run(['eval', "document.querySelector('a.my-plan-link').click(); 'to the plan'"])
+  run(['eval', "document.querySelector('.app-gnb__item[href=\"/guide\"]').click(); 'to 입학 준비'"])
+  await waitFor("document.querySelector('[data-testid=guide-plan-link]')?.textContent.includes('D-')", '입학 준비 leads with 입학까지 and its D-day')
+  run(['eval', "document.querySelector('[data-testid=guide-plan-link]').click(); 'to the plan'"])
   await waitFor(
-    "location.pathname === '/my/plan' && document.querySelector('#timetable-title')?.textContent === '입학까지'"
-    + " && document.querySelector('.app-topbar__my[aria-current=page]') && !document.querySelector('.app-gnb__item--active')"
+    "location.pathname === '/guide/plan' && document.querySelector('#timetable-title')?.textContent === '입학까지'"
+    + " && document.querySelector('.app-gnb__item--active')?.getAttribute('href') === '/guide' && !document.querySelector('.app-topbar__my[aria-current=page]')"
     + " && document.querySelector('.hub-profile')?.textContent.includes(sessionStorage.getItem('smoke-year'))"
     + " && document.querySelector('.roadmap h2')?.textContent.includes('D-')"
     + " && /챙길 것 \\d+개 중 \\d+개/.test(document.querySelector('.roadmap .plan-progress')?.textContent || '')",
-    'MY opens 입학까지 at /my/plan with the same saved year, the roadmap and its progress',
+    '입학 준비 opens 입학까지 at /guide/plan with the 입학 준비 tab on, the same saved year, the roadmap and its progress',
   )
-  run(['eval', "document.querySelector('.plan-back').click(); 'back to MY'"])
-  await waitFor("location.pathname === '/my' && document.querySelector('#my-title')", '입학까지 returns to MY')
+  run(['eval', "document.querySelector('.plan-back').click(); 'back to 입학 준비'"])
+  await waitFor("location.pathname === '/guide' && document.querySelector('#guides-title') && document.querySelector('.app-gnb__item--active')?.getAttribute('href') === '/guide'", '입학까지 returns to 입학 준비')
   run(['eval', "document.querySelector('.app-gnb__item[href=\"/timetable\"]').click(); 'to the week'"])
   await waitFor(
     "location.pathname === '/timetable' && document.querySelector('#timetable-title') && !document.querySelector('.plan-faces') && !document.querySelector('.roadmap')",
@@ -1026,7 +1036,7 @@ try {
 
   // MVP 1b. The roadmap follows the profile: private-school steps appear only for
   // a family that says it is considering one, in the months they apply to.
-  run(['open', new URL('/my/plan', baseUrl).toString()])
+  run(['open', new URL('/guide/plan', baseUrl).toString()])
   await waitFor("document.querySelector('.hub-profile__edit, .my-preparation .year-chip')", 'timeline shows the entry profile')
   run(['eval', "document.querySelector('.hub-profile__edit')?.click(); 'show year choices'"], { quiet: true })
   run(['click', '.my-preparation .year-chip'], { quiet: true })

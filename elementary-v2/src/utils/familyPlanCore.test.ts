@@ -156,12 +156,20 @@ describe('planChangesSince (UX-18)', () => {
 
 describe('입학까지 주소 (#32)', () => {
   it('moves only the timeline face of /timetable to /my/plan and keeps other queries', () => {
-    assert.equal(PLAN_TIMELINE_PATH, '/my/plan')
-    assert.equal(legacyPlanTarget('/timetable', '?face=timeline'), '/my/plan')
-    assert.equal(legacyPlanTarget('/timetable', '?face=timeline&item=guide-x'), '/my/plan?item=guide-x')
+    assert.equal(PLAN_TIMELINE_PATH, '/guide/plan')
+    assert.equal(legacyPlanTarget('/timetable', '?face=timeline'), '/guide/plan')
+    assert.equal(legacyPlanTarget('/timetable', '?face=timeline&item=guide-x'), '/guide/plan?item=guide-x')
+    // PR #16's short-lived MY address moves too, with or without a leftover face.
+    assert.equal(legacyPlanTarget('/my/plan', ''), '/guide/plan')
+    assert.equal(legacyPlanTarget('/my/plan', '?face=timeline&item=guide-x'), '/guide/plan?item=guide-x')
+    assert.equal(legacyPlanTarget('/my', ''), null)
     assert.equal(legacyPlanTarget('/timetable', '?face=week'), null)
     assert.equal(legacyPlanTarget('/timetable', '?face=timeline&school=B000002016'), null)
-    assert.equal(legacyPlanTarget('/my/plan', ''), null)
+    assert.equal(legacyPlanTarget('/guide/plan', ''), null)
+    assert.equal(legacyPlanTarget('/guide/plan', '?item=guide-x'), null)
+    // Vercel's 308 carries the original query: /guide/plan?face=timeline&item=… must lose the face.
+    assert.equal(legacyPlanTarget('/guide/plan', '?face=timeline&item=guide-x'), '/guide/plan?item=guide-x')
+    assert.equal(legacyPlanTarget('/guide/plan', '?face=timeline'), '/guide/plan')
     assert.equal(isLegacyTimelinePath('/timetable', ''), false)
   })
 })

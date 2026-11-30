@@ -38,7 +38,7 @@ interface TimetablePageProps {
 /**
  * 우리집 일정 (`/timetable`, UX-26 2026-11-01). 두 면이 있다.
  *
- * - 입학까지(`/my/plan`, 옛 주소 `?face=timeline`): 입학연도로 거른 로드맵 + 담은 항목, D-day와 완료 표시. 2026-11-29 MY 아래로 돌아갔다(#32).
+ * - 입학까지(`/guide/plan`, 옛 주소 `?face=timeline`·`/my/plan`): 입학연도로 거른 로드맵 + 담은 항목, D-day와 완료 표시. 2026-11-29 입학 준비 아래로 옮겼다(#32).
  * - 우리 아이 한 주(`?face=week`, `?school=B…`): 2026-10-19의 시간표 미리 짜보기. 학교 고르기 → 그 학교의
  *   초1 하루(하교·방과후·맞춤형·돌봄) 확인 → 초안을 만들어 주변 학원과 직접 일정까지 넣기.
  *
@@ -138,10 +138,10 @@ export default function TimetablePage({
   }} message={pickMessage} onMessage={setPickMessage}
     onSelection={(id) => funnelMeasurement.markSelection(id, 'user')} />
 
-  // 입학까지는 MY 아래 화면이다(#32). 시간표 탭 대신 MY로 돌아가는 길만 둔다.
+  // 입학까지는 입학 준비 아래 화면이다(#32 재설계). 시간표 탭 대신 입학 준비로 돌아가는 길만 둔다.
   const header = (
     <div className="plan-head plan-head--my">
-      <a className="plan-back" href={VIEW_PATHS.my} onClick={(event) => followLink(event, VIEW_PATHS.my, onNavigate)}>← MY</a>
+      <a className="plan-back" href={VIEW_PATHS.guide} onClick={(event) => followLink(event, VIEW_PATHS.guide, onNavigate)}>← 입학 준비</a>
       <h1 id="timetable-title">입학까지</h1>
     </div>
   )

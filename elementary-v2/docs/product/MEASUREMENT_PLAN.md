@@ -523,3 +523,22 @@ Claude의 API 통합 검토 항목으로 남긴다(이번 문서 카드에서 �
 
 볼 것: 배지 붙은 기관(`badges` ≠ `none`)의 `click_provider` 비율이 같은 위치의 배지 없는 기관보다 높은지.
 
+
+### 홈 첫 화면 버튼·미리보기 그림 (2026-11-29)
+
+홈 첫 화면 두 버튼과 아래 미리보기 그림(`HomePage.tsx`, 기록 규칙은 `utils/homePreviewSwitch.ts`).
+
+| 이벤트 | 매개변수 값 | 언제 |
+| --- | --- | --- |
+| `home_shelf_click` | `shelf: banner`, `item: timetable` | '하교 후 일정 짜기' 버튼을 누를 때(기존) |
+| `home_shelf_click` | `shelf: banner`, `item: school` | '배정 학교 찾기' 버튼을 누를 때(11-29 추가) |
+| `home_shelf_click` | `shelf: showcase`, `item: afternoon` | '우리 학교 오후' 그림의 학교 링크(기존) |
+| `home_preview_switch` | `view: day\|school`, `via: hover` | 버튼에 마우스를 올려 그림이 바뀌고 300ms 머물렀을 때 |
+| `home_preview_switch` | `view: day\|school`, `via: focus` | 키보드로 버튼에 포커스가 가서 그림이 바뀔 때(`:focus-visible`만, 마우스 클릭 포커스는 세지 않음) |
+
+`via: tab`(그림 위 '하루 일정'·'우리 학교 오후' 탭)은 11-29 대표님 요청으로 탭을 없애 더는 발생하지 않는다 — 운영에 배포된 11-29 이전 판의 `tab` 기록은 그 판에서만 나온다. hover가 없는 기기(휴대폰)는 두 그림을 세로로 함께 보여 주므로 전환 기록이 없다.
+
+`home_preview_switch`는 마지막으로 기록한 view와 다를 때만 보낸다 — 같은 view로의 전환, 두 버튼 위를
+빠르게 지나가다 원래 그림으로 돌아온 경우는 기록하지 않는다. 그림은 지연 없이 바로 바뀐다.
+'우리 학교 오후' 자료(`home-showcase.json`)가 없는 화면은 그림이 바뀌지 않으므로 보내지 않는다.
+첫 화면의 기본 그림은 `day`라 처음 보낸 `school`이 첫 전환이다.
