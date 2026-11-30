@@ -11,8 +11,9 @@
 .home-action:active { transform: translateY(1px); }
 /* 강조는 지금 보이는 미리보기 쪽 버튼으로 옮겨 간다(HomePage.tsx homeActionClass). */
 .home-action, .home-action__label { transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
-/* 마우스 hover 표시(운영엔 :hover 규칙이 없었다). 터치 기기는 hover가 남아 붙지 않게 (hover: hover)에서만. */
-@media (hover: hover) {
+/* 마우스 hover 표시. 마우스·트랙패드가 하나라도 있으면(any-hover) 켠다 — 터치 화면 노트북은 주 입력이 터치로 잡혀
+   (hover: hover)가 거짓이라 hover가 사라졌다(11-29 대표님 보고). 휴대폰처럼 hover 수단이 아예 없으면 끈다. */
+@media (any-hover: hover) {
   .home-action:hover { border-color: #c94f3a; box-shadow: 0 6px 16px rgba(120, 70, 40, 0.14); transform: translateY(-1px); }
   .home-action--primary:hover .home-action__label { background: #b4432f; }
   .home-action:hover:active { transform: translateY(1px); }
@@ -56,8 +57,9 @@
 .home-preview__panel[data-active] { opacity: 1; visibility: visible; transition: opacity 0.18s ease, visibility 0s; }
 .home-preview__panel .showcase-card { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .home-preview__panel, .home-preview__panel[data-active] { transition: none; } }
-/* hover가 없는 기기(휴대폰·태블릿): 그림 위 탭을 뺐으므로(11-29) 두 그림을 차례로 세로로 보여 준다. 전환·상태 없음. */
-@media (hover: none), (pointer: coarse) {
+/* hover 수단이 아예 없는 기기(휴대폰·태블릿): 그림 위 탭을 뺐으므로(11-29) 두 그림을 차례로 세로로 보여 준다.
+   마우스가 함께 있는 터치 노트북은 데스크톱처럼 hover로 전환한다(any-hover). */
+@media (any-hover: none) {
   .home-preview__stage { gap: 12px; }
   .home-preview__panel, .home-preview__panel[data-active] { grid-area: auto; opacity: 1; visibility: visible; transition: none; }
 }
