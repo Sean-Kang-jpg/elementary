@@ -3,6 +3,17 @@
 --   COPY (SELECT * FROM partner_submissions) TO STDOUT WITH CSV HEADER;
 BEGIN;
 
+DO $$
+BEGIN
+    -- 확장이 없으면 cron.job을 읽을 수 없으니 두 단계로 본다
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+        IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'partner-contact-retention') THEN
+            PERFORM cron.unschedule('partner-contact-retention');
+        END IF;
+    END IF;
+END;
+$$;
+
 DROP FUNCTION IF EXISTS partner_profiles_near_school(TEXT, INTEGER);
 DROP FUNCTION IF EXISTS partner_purge_old_contacts();
 DROP FUNCTION IF EXISTS partner_admin_unpublish(TEXT, TEXT);

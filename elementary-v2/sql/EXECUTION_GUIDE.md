@@ -386,6 +386,19 @@ Rollback: drop the twelve tables and twelve functions in reverse order — nothi
 references them. Parent timetables also live in device storage, so a rollback loses only the
 server copy.
 
+## 45: 학원 정보 입력 1차 (2026-11-29, 강비서 #39) — 초안, 운영 미적용
+
+`sql/45_create_partner_submissions.sql` sits on SQL 33 (applied 2026-10-24 with 36, anonymous
+sign-ins and Turnstile). It widens `providers.source` / program grades, adds
+`providers.partner_confirmed_on` (NULL = not shown to parents), four tables
+(`partner_submissions` and `provider_change_log` admin-only, `provider_transport` and
+`provider_pickup_stops` public read), the submit/admin/parent RPCs, and the monthly pg_cron job
+`partner-contact-retention` that clears contacts a year after review (privacy policy 8).
+Apply only after the user approves, in the SQL editor. Local check: Postgres with
+`sql/tests/supabase_stub.sql` → 33 → 45 → `sql/tests/45_partner_submissions_test.sql`.
+Rollback: `sql/45_rollback_partner_submissions.sql` (unschedules the job; export
+`partner_submissions` first if anything must be kept). 33 stays — 앞마당 uses it.
+
 ## Morning-care private research schema (2026-10-15/16)
 
 Applied to `elementary_v2.0` with Supabase migration tools; public serving contracts are unchanged.

@@ -18,7 +18,7 @@
 -- 익명 로그인에 Turnstile 캡차를 켜 두는 것이 스팸 방지의 첫 단계다. 함수는 사용자당 하루 3건,
 -- 전체 하루 200건을 넘으면 받지 않는다.
 --
--- 선행: 12(is_etl_admin), 33(providers 계열). 33과 같은 날 함께 적용한다.
+-- 선행: 12(is_etl_admin), 33(providers 계열, 2026-10-24 운영 적용), 36(pg_cron).
 -- 되돌리기: sql/45_rollback_partner_submissions.sql (33은 그대로 둔다).
 
 BEGIN;
@@ -686,5 +686,19 @@ GRANT EXECUTE ON FUNCTION partner_admin_publish(UUID, JSONB, DATE, TEXT) TO auth
 GRANT EXECUTE ON FUNCTION partner_admin_unpublish(TEXT, TEXT) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION partner_purge_old_contacts() TO service_role;
 GRANT EXECUTE ON FUNCTION partner_profiles_near_school(TEXT, INTEGER) TO anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 10. 연락처 1년 보관(처리방침 8항) — 매월 1일 04:30 KST
+-- ---------------------------------------------------------------------------
+
+-- pg_cron은 SQL 36(frontyard-retention, 매월 1일 04:00 KST)이 운영에 켜 두었다. 확장이 없는 곳(로컬 검사)은 건너뛴다.
+-- 같은 이름으로 다시 부르면 일정만 바뀐다. 확인: select * from cron.job where jobname = 'partner-contact-retention';
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+        PERFORM cron.schedule('partner-contact-retention', '30 19 1 * *', 'SELECT public.partner_purge_old_contacts()');
+    END IF;
+END;
+$$;
 
 COMMIT;
