@@ -206,6 +206,7 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /frontyard
+Disallow: /partner
 
 Sitemap: ${origin}/sitemap.xml
 `

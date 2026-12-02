@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useAppContext } from '../../contexts/AppContext'
 import type { SelectedMapPlace } from '../../utils/mapTopics'
 import { getInstitutionCategories } from '../../utils/academyCategories'
+import { partnerPath } from '../../utils/partner/links'
 import BottomSheet from '../ui/BottomSheet'
 import DetailTabs from '../ui/DetailTabs'
 import DataFreshness from '../ui/DataFreshness'
@@ -89,6 +90,10 @@ export default function MapPlaceDetail({ place, onNavigate }: { place: SelectedM
                 <small className="text-gray-500">{[institution.type, institution.realm].filter(Boolean).join(' · ')}
                   {institution.name && <>{' · '}<a className="text-blue-700 underline" href={naverMapSearchUrl(institution.name, place.data.district)}
                     target="_blank" rel="noopener noreferrer" title={NAVER_TITLE}>네이버 지도에서 찾기</a></>}</small>
+                {place.kind === 'activity' && institution.key && /^(neis|dojo):/.test(institution.key) && (
+                  <a className="block text-[11px] text-gray-500 underline" data-testid="partner-entry-card"
+                    href={partnerPath({ entry: 'card', academy: institution.key, name: institution.name })}>이 학원 관계자세요? 정보 등록·수정</a>
+                )}
                 {adding === index && (
                   <AcademyTimetableForm label={`${getInstitutionCategories(institution)[0]?.label ?? '학원'} · ${institution.name}`}
                     providerKey={institution.key} onNavigate={onNavigate}

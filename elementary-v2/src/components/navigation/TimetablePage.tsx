@@ -166,6 +166,7 @@ export default function TimetablePage({
           <p className="my-note">
             이 화면의 내용은 이 기기의 브라우저에만 저장돼요.{' '}
             <a href={VIEW_PATHS.privacy} onClick={(event) => followLink(event, VIEW_PATHS.privacy, onNavigate)}>개인정보처리방침</a>
+            {' · '}<a href="/partner?from=footer">학원 정보 등록</a>
           </p>
         </div>
       </section>

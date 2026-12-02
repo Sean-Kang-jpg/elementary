@@ -14,6 +14,7 @@ import {
   type SocialPostType,
 } from '../../services/socialService'
 import { SignIn } from './EtlMonitoringPage'
+import AdminTabs from './AdminTabs'
 import './etlMonitoring.css'
 
 type Access = 'loading' | 'signed-out' | 'forbidden' | 'ready'
@@ -118,7 +119,7 @@ export default function SocialAdminPage() {
   return (
     <main className="social-admin">
       <header className="social-admin__header">
-        <h1>인스타그램 연결 관리</h1>
+        <div><h1>인스타그램 연결 관리</h1><AdminTabs /></div>
         <button type="button" onClick={() => void supabase.auth.signOut()}>로그아웃</button>
       </header>
 

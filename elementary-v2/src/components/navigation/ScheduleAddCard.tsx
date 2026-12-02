@@ -26,6 +26,7 @@ export default function ScheduleAddCard({ schoolId, manualOnly, entries, range, 
   const [mode, setMode] = useState<'school' | 'academy' | 'manual'>(manualOnly ? 'manual' : 'school')
   const [academy, setAcademy] = useState('')
   const [academyKey, setAcademyKey] = useState<string | undefined>()
+  const [academyTime, setAcademyTime] = useState<{ start: string; end: string; title: string } | undefined>()
   const [feedback, setFeedback] = useState('')
   const [manualDraft, setManualDraft] = useState<EntryDraft | null>(null)
   // 학원·직접 입력은 저장한 뒤 카드를 닫지 않고 '다른 요일에도 넣기'를 보인다(2026-10-24).
@@ -68,8 +69,11 @@ export default function ScheduleAddCard({ schoolId, manualOnly, entries, range, 
       weekday={range.weekday} onToggleDay={(entry, weekday) => { const saved = onToggleDay(entry, weekday); setFeedback(saved ? '선택한 요일의 시간표에 반영했어요. 다른 과목·돌봄도 함께 선택할 수 있어요.' : '저장하지 못했어요. 다시 확인해 주세요.'); return saved }}
       onDraft={(draft) => { setManualDraft(draft); setMode('manual') }} onRepeat={onRepeat} onRemoveDay={onRemoveDay} />}
     {mode === 'academy' && <>
-      <MyScheduleAcademyPicker schoolId={schoolId} onChoose={(label, key) => { setAcademy(label); setAcademyKey(key) }} />
-      {academy && <div className="my-add-card__academy-time"><h5>{academy}</h5><p className="my-help">학원을 골랐어요. 확인한 수업 시간을 직접 입력해 주세요.</p><CalendarEntryForm key={`${academy}-${range.weekday}`} unknownTimes draft={{ ...range, label: academy, kind: 'personal' }} onSave={save} onClose={formClose} /></div>}
+      <MyScheduleAcademyPicker schoolId={schoolId} weekday={range.weekday} onChoose={(label, key, time) => { setAcademy(label); setAcademyKey(key); setAcademyTime(time) }} />
+      {academy && <div className="my-add-card__academy-time"><h5>{academy}</h5><p className="my-help">{academyTime
+        ? `학원이 알려 준 '${academyTime.title}' 시간을 넣어 두었어요. 다니는 반이 다르면 고쳐 주세요.`
+        : '학원을 골랐어요. 확인한 수업 시간을 직접 입력해 주세요.'}</p><CalendarEntryForm key={`${academy}-${range.weekday}-${academyTime?.start ?? ''}`} unknownTimes
+        initialTimes={academyTime ? { start: academyTime.start, end: academyTime.end } : undefined} draft={{ ...range, label: academy, kind: 'personal' }} onSave={save} onClose={formClose} /></div>}
     </>}
     {mode === 'manual' && <CalendarEntryForm key={`${range.weekday}-${manualDraft?.id ?? ''}`} draft={{ ...range, label: manualDraft?.label ?? (manualOnly ? '픽업' : ''), kind: manualDraft?.kind ?? (manualDraft ? 'afterschool' : 'personal') }}
       initialTimes={manualDraft ? { start: manualDraft.start, end: manualDraft.end } : undefined} planningSelection={Boolean(manualDraft)} onSave={save} onClose={formClose} />}

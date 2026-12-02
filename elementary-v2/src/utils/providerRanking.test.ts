@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test'
+import { describe, it, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { providerBadges, providerRank, rankProviders, type RankableInstitution } from './providerRanking.ts'
 
@@ -57,4 +57,15 @@ describe('rankProviders', () => {
     assert.equal(ranked.length, 1)
     assert.equal(ranked[0].addressId, 'near')
   })
+})
+
+test('academy-confirmed shuttle to this school ranks first, confirmed grade-1 class second', () => {
+  const address = (id: string, distance: number, institutions: Array<Record<string, unknown>>) =>
+    ({ address_id: id, straight_distance_m: distance, institutions: institutions as never })
+  const ranked = rankProviders([
+    address('a', 50, [{ name: '초등등록', type: '학원', key: 'k1', levels: ['elem'] }]),
+    address('b', 700, [{ name: '반확인', type: '학원', key: 'k2', partner: { servesSchool: false, hasClasses: true } }]),
+    address('c', 790, [{ name: '셔틀확인', type: '학원', key: 'k3', partner: { servesSchool: true, hasClasses: false } }]),
+  ], () => [])
+  assert.deepEqual(ranked.map((row) => [row.institution.name, row.rank]), [['셔틀확인', 1], ['반확인', 2], ['초등등록', 3]])
 })

@@ -1,0 +1,38 @@
+/* /admin/partner — 학원 입력 검토 */
+.partner-admin__top { display: flex; gap: 6px; flex: none; }
+.partner-admin__top button { white-space: nowrap; }
+.partner-admin__help { margin: 0 0 12px; color: #4b5d68; font-size: 13px; line-height: 1.6; }
+.partner-admin__filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.partner-admin__filters button[aria-pressed='true'] { border-color: #176347; color: #176347; background: #e2f2eb; }
+.partner-admin__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.partner-admin__card { padding: 14px 16px; border: 1px solid #dce2e7; border-radius: 10px; background: #fff; }
+.partner-admin__card[data-status='rejected'] { opacity: .75; }
+.partner-admin__card-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.partner-admin__card-head h2 { margin: 0; font-size: 16px; }
+.partner-admin__card-head small { color: #6b7983; font-size: 12px; overflow-wrap: anywhere; }
+.partner-admin__status { flex: none; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 800; background: #fff0cf; color: #8a5709; }
+.partner-admin__status.is-published { background: #e2f2eb; color: #176347; }
+.partner-admin__status.is-rejected { background: #e9edf0; color: #64727c; }
+.partner-admin__status.is-contacted { background: #e5eefb; color: #1f4f91; }
+.partner-admin__facts { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 10px; margin: 10px 0; font-size: 13px; }
+.partner-admin__facts dt { color: #6b7983; }
+.partner-admin__facts dd { margin: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.partner-admin__facts a { color: #1f4f91; }
+.partner-admin__note { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4b5d68; }
+.partner-admin__note textarea, .partner-admin__publish textarea, .partner-admin__publish input { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #c8d1d8; border-radius: 6px; font: inherit; font-size: 13px; }
+.partner-admin__publish textarea { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.partner-admin__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 12px; color: #4b5d68; }
+.partner-admin button.is-primary { border-color: #176347; background: #176347; color: #fff; }
+.partner-admin__publish { display: grid; gap: 8px; margin: 10px 0 0; padding: 10px; border-radius: 8px; background: #f4f6f8; font-size: 13px; }
+.partner-admin__publish label { display: grid; gap: 4px; }
+.partner-admin__publish p { margin: 6px 0; color: #6b7983; font-size: 12px; }
+.partner-admin__log-toggle { margin-top: 8px; }
+.partner-admin__log { margin: 8px 0 0; padding-left: 18px; font-size: 12px; color: #344651; }
+.partner-admin__log pre { max-height: 240px; overflow: auto; padding: 8px; background: #f4f6f8; font-size: 11px; }
+.partner-admin__links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; font-size: 12px; }
+.partner-admin__links code { flex: 1 1 100%; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 6px; border-radius: 4px; background: #f4f6f8; color: #344651; }
+.partner-admin__maker { margin: 0 0 14px; padding: 10px 12px; border: 1px solid #dce2e7; border-radius: 10px; background: #fff; font-size: 13px; }
+.partner-admin__maker summary { cursor: pointer; font-weight: 700; }
+.partner-admin__maker input { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; border: 1px solid #c8d1d8; border-radius: 6px; }
+.partner-admin__maker ul { max-height: 220px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.partner-admin__maker li button { width: 100%; text-align: left; margin: 2px 0; }

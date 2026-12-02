@@ -215,6 +215,8 @@ export interface AcademyAddress {
     shuttle_registered?: boolean
     /** School levels the NEIS course list names (etl/academy_levels.py: lower, elem, preschool, secondary, adult). Absent when it names none. */
     levels?: string[]
+    /** 학원 제공 · 어디초 확인(SQL 45). 학교 상세가 이 학교 기준으로 붙인다. 공개 목록 자체에는 없다. */
+    partner?: { servesSchool: boolean; hasClasses: boolean }
   }>
   top_subjects: string
   straight_distance_m: number

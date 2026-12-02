@@ -5,7 +5,7 @@ import { searchSchoolsByName } from '../../services/dataService'
 import { displaySchoolName } from '../../utils/schoolName'
 
 /** 학교 이름으로 찾아 하나를 고른다. 시간표 미리 짜보기와 학교앞마당이 같이 쓴다. */
-export default function SchoolSearch({ onPick }: { onPick: (schoolId: string) => void }) {
+export default function SchoolSearch({ onPick, placeholder = '초등학교 이름 (예: 대현초)' }: { onPick: (schoolId: string, school: School) => void; placeholder?: string }) {
   const [term, setTerm] = useState('')
   const [results, setResults] = useState<School[]>([])
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle')
@@ -29,7 +29,7 @@ export default function SchoolSearch({ onPick }: { onPick: (schoolId: string) =>
       <label className="timetable-search__field">
         <Search size={17} aria-hidden="true" />
         <span className="sr-only">초등학교 이름</span>
-        <input type="search" value={term} placeholder="초등학교 이름 (예: 대현초)" autoComplete="off"
+        <input type="search" value={term} placeholder={placeholder} autoComplete="off"
           onChange={(event) => setTerm(event.target.value)} />
       </label>
       {query.length >= 2 && (
@@ -39,7 +39,7 @@ export default function SchoolSearch({ onPick }: { onPick: (schoolId: string) =>
           {state === 'idle' && !results.length && <li className="my-help">‘{query}’ 학교를 찾지 못했어요.</li>}
           {results.map((item) => (
             <li key={item.school_id}>
-              <button type="button" onClick={() => { onPick(item.school_id); setTerm('') }}>
+              <button type="button" onClick={() => { onPick(item.school_id, item); setTerm('') }}>
                 <strong>{displaySchoolName(item.school_name, item.address)}</strong>
                 <small>{item.address}</small>
               </button>
