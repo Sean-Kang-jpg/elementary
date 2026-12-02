@@ -12,7 +12,7 @@ const fixture = (raw: string, destination = '/map') => {
     sessionStorage: {
       getItem: (name: string) => entries.get(name) ?? null,
       removeItem: (name: string) => { entries.delete(name) },
-    } as Storage,
+    },
   }
   return { browser, entries }
 }

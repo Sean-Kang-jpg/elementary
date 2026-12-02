@@ -120,13 +120,28 @@ const showcaseHtml = showcase ? (() => {
 })() : ''
 const previewHtml = `<section class="home-shelf home-preview" aria-label="${escapeHtml(copy.previewLabel)}"><p class="home-day__static">${escapeHtml(copy.dayAlt)}</p>${showcaseHtml}</section>`
 
+// Bind to the static banner before its links are parsed. React replaces this node with its own banner.
+const homeClickScript = `<script>
+document.currentScript.parentElement.addEventListener('click', function (event) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!(event.target instanceof Element)) return;
+  const link = event.target.closest('a[data-prerender-home-item]');
+  if (!link) return;
+  try {
+    sessionStorage.setItem('wherecho:pending-home-click', JSON.stringify({
+      item: link.dataset.prerenderHomeItem, at: Date.now()
+    }));
+  } catch {}
+}, true);
+</script>`
+
 const homeBody = [
   '<section class="app-destination app-page home-page home-page--worries" aria-labelledby="home-title">',
   '<div class="home-hero"><div class="home-page__inner">',
   `<p class="home-page__brand">${escapeHtml(copy.brand)}</p>`,
   `<h1 id="home-title">${escapeHtml(copy.title)}</h1>`,
   `<p class="home-page__lead">${escapeHtml(copy.lead)}</p>`,
-  `<div class="home-hero__actions home-hero__actions--tiles"><a class="home-action home-action--primary" data-prerender-home-item="timetable" href="/timetable?face=week"><span class="home-art" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.timetableAction)}</span></a><a class="home-action" data-prerender-home-item="school" href="/map"><span class="home-art home-art--map" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.assignmentAction)}</span></a></div>`,
+  `<div class="home-hero__actions home-hero__actions--tiles">${homeClickScript}<a class="home-action home-action--primary" data-prerender-home-item="timetable" href="/timetable?face=week"><span class="home-art" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.timetableAction)}</span></a><a class="home-action" data-prerender-home-item="school" href="/map"><span class="home-art home-art--map" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.assignmentAction)}</span></a></div>`,
   '</div></div>',
   '<div class="home-page__inner home-page__body">',
   previewHtml,
@@ -151,26 +166,11 @@ const homeLd = {
     { '@type': 'Organization', '@id': `${siteOrigin()}/#organization`, name: copy.brand, url: `${siteOrigin()}/`, logo: `${siteOrigin()}/logo.png`, description: '공식 학구도 기준 초등학교 배정 아파트, 학교 정보, 입학 준비 가이드' },
   ],
 }
-// Only the prerendered links carry the marker. React replaces them with its own links and click handlers.
-const homeClickScript = `<script>
-document.addEventListener('click', function (event) {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  if (!(event.target instanceof Element)) return;
-  const link = event.target.closest('#root a[data-prerender-home-item]');
-  if (!link) return;
-  try {
-    sessionStorage.setItem('wherecho:pending-home-click', JSON.stringify({
-      item: link.dataset.prerenderHomeItem, at: Date.now()
-    }));
-  } catch {}
-}, true);
-</script>`
-
 const home = built
   .replace('</head>', `  <script type="application/ld+json">${JSON.stringify(homeLd).replace(/</g, '\\u003c')}</script>\n    <link rel="alternate" type="application/rss+xml" title="어디초 입학 준비 가이드" href="${siteOrigin()}/guide/rss.xml">\n  </head>`)
   .replace(
     '<div id="root"></div>',
-    `<div id="root"><!--prerender:home-->${homeClickScript}${homeBody}<!--/prerender:home--></div>`,
+    `<div id="root"><!--prerender:home-->${homeBody}<!--/prerender:home--></div>`,
   )
 if (!home.includes('<!--prerender:home-->')) fail('the home content was not placed in #root')
 if (!/<link rel="canonical" href="[^"]+\/">/.test(home)) fail('the home lost its canonical')

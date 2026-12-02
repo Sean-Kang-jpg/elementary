@@ -5,7 +5,12 @@ const MAX_AGE_MS = 15_000
 type HomeItem = 'timetable' | 'school'
 const DESTINATION: Record<HomeItem, string> = { timetable: '/timetable?face=week', school: '/map' }
 
-export function takePrerenderHomeClick(browser: Pick<Window, 'sessionStorage' | 'location'>, now = Date.now()): HomeItem | null {
+type Browser = {
+  sessionStorage: Pick<Storage, 'getItem' | 'removeItem'>
+  location: Pick<Location, 'pathname' | 'search'>
+}
+
+export function takePrerenderHomeClick(browser: Browser, now = Date.now()): HomeItem | null {
   try {
     const storage = browser.sessionStorage
     const raw = storage.getItem(STORAGE_KEY)
