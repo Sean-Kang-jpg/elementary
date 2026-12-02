@@ -69,11 +69,11 @@
       "destination": "/learn/:slug/index.html"
     },
     {
-      "source": "/(map|news|my|favorites|privacy|timetable|frontyard)",
+      "source": "/(map|news|my|favorites|privacy|timetable|frontyard|partner)",
       "destination": "/app.html"
     },
     {
-      "source": "/admin/(etl|social)",
+      "source": "/admin/(etl|social|partner)",
       "destination": "/app.html"
     },
     {
