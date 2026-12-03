@@ -30,6 +30,7 @@ import { getApartmentByPublicKey, getSchoolDetail, resolveApartmentPublicKey, ty
 import PendingApartmentSheet from './components/apartment/PendingApartmentSheet'
 import { readFavorites, subscribeFavorites, type FavoriteRecord } from './utils/favorites'
 import { initAnalytics, markEntry, rememberDetailEntry, takeEntry, track, trackDisplayedScreen, type EntrySource } from './utils/analytics'
+import { takePrerenderHomeClick } from './utils/prerenderHomeClick'
 import {
   apartmentPath,
   guidePath,
@@ -285,6 +286,8 @@ function MapApplication() {
 
   useEffect(() => {
     initAnalytics()
+    const item = takePrerenderHomeClick(window)
+    if (item) track('home_shelf_click', { shelf: 'banner', item, prerender: 1 })
   }, [])
 
   useEffect(() => {

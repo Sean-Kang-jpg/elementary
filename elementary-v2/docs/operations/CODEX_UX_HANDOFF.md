@@ -16,6 +16,7 @@
 | HOME-TT | 홈에서 하교 후 일정 시작 | C → K | `codex/HOME-TT-timetable-start` | review — 구현·모바일 검증 완료 | 11-26 |
 | SW-11 | 단일 학교 방과후·맞춤형 ETL 모의 실행 | C → K | `codex/SW-11-school-etl-dry-run` | review — 로컬 검증 완료, 자동 Preview 승인 | 11-26 |
 | SW-26 | 우리집 일정 빈 시간 지도 | C → K | `codex/SW-26-gap-map` | review — [PR #13](https://github.com/Sean-Kang-jpg/elementary/pull/13) · [검증 및 결과](SW_26_GAP_MAP.md) | 11-27 |
+| SW-37 | 정적 홈 두 버튼 클릭 측정 | C → K | `codex/SW-37-home-prerender-click` | review — 로컬 검증 완료 | 12-03 |
 | TT-02 | 3번 질문을 요일×시간대 표로 + '채워 보기' | C → K | — | blocked — TT-01 측정 배포 뒤 | 11-24 |
 | TT-03 | 요일 카드를 시간대 축으로(빈 칸 → 맞는 선택지 한 목록) | C → K | — | blocked — TT-02 뒤, 1~2월 | 11-24 |
 | FNL-04 | GA4 맞춤 정의 등록 기록 | C → K | `codex/ga4-registration-20261112` | review — 문서 1커밋 미병합 | 11-12 |
@@ -32,6 +33,14 @@ FNL-00~03(`FUNNEL_RELEASE_20261114.md`), FNL-07(`GUIDE_PLAN_UX_RELEASE_20261115.
 
 
 ## 진행 중 카드
+
+### SW-37 · 정적 홈 두 버튼 클릭 측정
+
+- 브랜치/커밋 — `codex/SW-37-home-prerender-click`, 구현 `92bc571` 및 브라우저 검증 후속 커밋.
+- 바꾼 파일 — 정적 홈 빌더, `App.tsx`, 클릭 복구 유틸·단위 테스트·Playwright 스모크, `MEASUREMENT_PLAN.md`.
+- 검증 — lint·typecheck·로컬 fixture 빌드·단위 243건, localhost:3001 Playwright 스로틀, master 화면 비교 10장 통과.
+- 다른 점 — 마운트 전 같은 탭 클릭은 도착 주소가 맞고 15초 이내일 때 기존 이벤트에 `prerender: 1`을 추가한다.
+- Claude 몫 — PR 병합과 별도 승인 후 운영 배포. GA4 맞춤 측정기준은 반복 분석이 필요할 때 검토한다.
 
 ### SW-11 · 단일 학교 방과후·맞춤형 ETL 모의 실행
 

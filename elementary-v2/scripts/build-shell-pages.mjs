@@ -120,13 +120,28 @@ const showcaseHtml = showcase ? (() => {
 })() : ''
 const previewHtml = `<section class="home-shelf home-preview" aria-label="${escapeHtml(copy.previewLabel)}"><p class="home-day__static">${escapeHtml(copy.dayAlt)}</p>${showcaseHtml}</section>`
 
+// Bind to the static banner before its links are parsed. React replaces this node with its own banner.
+const homeClickScript = `<script>
+document.currentScript.parentElement.addEventListener('click', function (event) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!(event.target instanceof Element)) return;
+  const link = event.target.closest('a[data-prerender-home-item]');
+  if (!link) return;
+  try {
+    sessionStorage.setItem('wherecho:pending-home-click', JSON.stringify({
+      item: link.dataset.prerenderHomeItem, at: Date.now()
+    }));
+  } catch {}
+}, true);
+</script>`
+
 const homeBody = [
   '<section class="app-destination app-page home-page home-page--worries" aria-labelledby="home-title">',
   '<div class="home-hero"><div class="home-page__inner">',
   `<p class="home-page__brand">${escapeHtml(copy.brand)}</p>`,
   `<h1 id="home-title">${escapeHtml(copy.title)}</h1>`,
   `<p class="home-page__lead">${escapeHtml(copy.lead)}</p>`,
-  `<div class="home-hero__actions home-hero__actions--tiles"><a class="home-action home-action--primary" href="/timetable?face=week"><span class="home-art" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.timetableAction)}</span></a><a class="home-action" href="/map"><span class="home-art home-art--map" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.assignmentAction)}</span></a></div>`,
+  `<div class="home-hero__actions home-hero__actions--tiles">${homeClickScript}<a class="home-action home-action--primary" data-prerender-home-item="timetable" href="/timetable?face=week"><span class="home-art" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.timetableAction)}</span></a><a class="home-action" data-prerender-home-item="school" href="/map"><span class="home-art home-art--map" aria-hidden="true"></span><span class="home-action__label">${escapeHtml(copy.assignmentAction)}</span></a></div>`,
   '</div></div>',
   '<div class="home-page__inner home-page__body">',
   previewHtml,
