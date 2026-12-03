@@ -46,6 +46,8 @@ export default function PartnerPage() {
   const top = useRef<HTMLHeadingElement>(null)
   const step = PARTNER_STEPS[stepIndex]
   const update = (patch: Partial<PartnerDraft>) => { setDraft((prev) => ({ ...prev, ...patch })); setShown([]) }
+  // 단계를 옮기면 앞 단계의 오류 문구를 지운다 — 그대로 두면 다음 단계 아래에 앞 단계 오류가 남는다.
+  const goTo = (index: number) => { setShown([]); setSendError(''); setStepIndex(index) }
 
   useEffect(() => {
     document.title = '학원 정보 입력 | 어디초'
@@ -83,7 +85,7 @@ export default function PartnerPage() {
   const next = async () => {
     const problems = stepProblems(draft, step)
     if (problems.length) { setShown(problems); return }
-    if (stepIndex < PARTNER_STEPS.length - 1) { setStepIndex(stepIndex + 1); return }
+    if (stepIndex < PARTNER_STEPS.length - 1) { goTo(stepIndex + 1); return }
     if (honeypot.current?.value) { setDone(true); return }
     setSending(true)
     setSendError('')
@@ -149,7 +151,7 @@ export default function PartnerPage() {
 
       <nav className="partner-nav" aria-label="단계 이동">
         {stepIndex > 0 && (
-          <button type="button" className="partner-button partner-button--ghost" onClick={() => { setShown([]); setStepIndex(stepIndex - 1) }}>
+          <button type="button" className="partner-button partner-button--ghost" onClick={() => goTo(stepIndex - 1)}>
             <ArrowLeft size={16} aria-hidden="true" /> 이전
           </button>
         )}
