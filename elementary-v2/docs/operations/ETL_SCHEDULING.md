@@ -60,6 +60,11 @@ source has `cadence_unit = 'daily'`, the daily start runs it with no workflow ch
   counted from `effective_due`). Problems go to one `etl-watchdog` issue, closed automatically by the
   next clean check. GitHub disables a public repository's schedules after 60 days without commits;
   that disables the watchdog too, so a commit or a manual run is still needed in a quiet season.
+- **A school-only run prepares K-apt and the supplement.** Every scope build rebuilds the apartment
+  master, so `run_due_etl.ensure_kapt()` fetches K-apt when the apartment group is not due and the
+  apartment supplement is restored for any scope build. Before this a school-only run on a runner
+  failed on the 2025 fallback path (rehearsal 47096389982), and an apply without the supplement would
+  have deleted its 851 complexes as stale.
 - **Rehearsal shows stale rows.** A rehearsal passes `--check-stale` to `run_recurring_etl.py`, which
   reads production and reports what an apply would delete as stale (the 2026-11-02 failure:
   `apartment_complex_master: remote 21,738 != staged 20,683`, rows K-apt had regrouped under new
