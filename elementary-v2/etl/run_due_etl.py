@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 import urllib.request
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -47,22 +47,61 @@ def parse_timestamp(value: str | None) -> datetime | None:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def due_groups(url: str, key: str, forced: set[str]) -> list[str]:
-    if forced:
-        return sorted(SOURCE_GROUPS if "all" in forced else forced)
-    schedules = recurring.request_json(
+KST = timezone(timedelta(hours=9))
+# A monthly source is due from the 1st (run_recurring_etl.next_due_after), but the
+# workflow now starts every day, and the Windows task that geocodes new academy
+# addresses, rebuilds the apartment supplement and copies the shuttle register to
+# Storage runs on the 1st at 21:00 KST. Starting before it would build this month
+# from last month's copies, so a monthly source waits for 03:00 KST on the 2nd,
+# which is where the monthly cron used to start.
+MONTHLY_START_DAY = 2
+MONTHLY_START_HOUR_KST = 3
+
+
+def effective_due(next_due: datetime | None, cadence_unit: str | None) -> datetime | None:
+    """When a source may run: its next_due_at, held back to the 2nd for monthly sources."""
+    if next_due is None or cadence_unit != "monthly":
+        return next_due
+    local = next_due.astimezone(KST)
+    start = local.replace(day=MONTHLY_START_DAY, hour=MONTHLY_START_HOUR_KST,
+                          minute=0, second=0, microsecond=0)
+    return max(local, start)
+
+
+def fetch_schedules(url: str, key: str) -> list[dict[str, Any]]:
+    return recurring.request_json(
         url,
         key,
         "GET",
-        "/rest/v1/etl_schedules?enabled=eq.true&select=source_name,next_due_at",
-    )
-    now = datetime.now(timezone.utc)
-    due_sources = {
-        row["source_name"]
-        for row in schedules
-        if parse_timestamp(row.get("next_due_at")) is None
-        or parse_timestamp(row.get("next_due_at")) <= now
-    }
+        "/rest/v1/etl_schedules?enabled=eq.true"
+        "&select=source_name,cadence_unit,cadence_value,next_due_at,last_success_at&order=source_name",
+    ) or []
+
+
+def print_schedules(schedules: list[dict[str, Any]], now: datetime) -> None:
+    """One line per enabled source, so every run's log shows why it did or did not run."""
+    print("etl_schedules (enabled):")
+    for row in schedules:
+        due_at = effective_due(parse_timestamp(row.get("next_due_at")), row.get("cadence_unit"))
+        state = "due" if due_at is None or due_at <= now else "waiting"
+        print(
+            f"  {row['source_name']}: {row.get('cadence_unit')}x{row.get('cadence_value')} "
+            f"last_success={row.get('last_success_at')} next_due={row.get('next_due_at')} "
+            f"runs_from={due_at.isoformat() if due_at else None} -> {state}"
+        )
+
+
+def due_groups(url: str, key: str, forced: set[str], now: datetime | None = None) -> list[str]:
+    if forced:
+        return sorted(SOURCE_GROUPS if "all" in forced else forced)
+    schedules = fetch_schedules(url, key)
+    now = now or datetime.now(timezone.utc)
+    print_schedules(schedules, now)
+    due_sources = set()
+    for row in schedules:
+        due_at = effective_due(parse_timestamp(row.get("next_due_at")), row.get("cadence_unit"))
+        if due_at is None or due_at <= now:
+            due_sources.add(row["source_name"])
     return [name for name, sources in SOURCE_GROUPS.items() if sources & due_sources]
 
 
@@ -96,6 +135,20 @@ def json_row_count(path: Path) -> int:
     if not isinstance(rows, list):
         raise TypeError(f"{path.name} must contain a JSON array")
     return len(rows)
+
+
+def ensure_kapt() -> None:
+    """Fetch K-apt for a run whose apartment group is not due.
+
+    Every scope's build (school group included) rebuilds the apartment master from
+    the newest local kapt_basic_*.csv. The ETL workstation always has one; a remote
+    runner starts empty, and the builder then falls back to a 2025 file outside the
+    repository, so a school-only run failed (rehearsal 47096389982, 2026-12-03).
+    """
+    if any(OUTPUT_DIR.glob("kapt_basic_*.csv")):
+        return
+    print("no K-apt snapshot on this machine; fetching")
+    collect_apartment()
 
 
 def collect_apartment() -> list[dict[str, Any]]:
@@ -472,8 +525,8 @@ def execute_group(
                 "--attempt-number",
                 str(attempt),
             ]
-            if apply:
-                command.append("--apply")
+            # A rehearsal also reports what the apply would delete as stale.
+            command.append("--apply" if apply else "--check-stale")
             run_script(*command)
             return
         except Exception as error:
@@ -520,13 +573,11 @@ def main() -> None:
     url, key = uploader.credentials()
     groups = due_groups(url, key, set(args.force))
     if not groups:
-        print("no ETL source groups are due")
-        if args.apply:
-            with RunLock():
-                run_maintenance(url, key)
-                run_academy_guard(apply=True)
-        elif args.rehearse:
-            run_academy_guard(apply=False)
+        # The workflow starts every day, and most days nothing is due. Write
+        # nothing then: maintenance and the space reclaim (SQL 42 rewrites eleven
+        # tables) follow every apply below, and the realm guard follows every
+        # academy refresh, so a quiet day has nothing for them to do.
+        print("no ETL source groups are due; nothing to collect or write")
         return
     print("due source groups: " + ", ".join(groups))
     if args.apply and args.rehearse:
@@ -541,7 +592,13 @@ def main() -> None:
         # stay separately attributable.
         for regions, slug in production_scopes():
             ensure_schoolinfo(regions, slug)
-        if "apartment" in groups:
+        scope_groups = [name for name in groups if name not in {"academy", "transaction"}]
+        if scope_groups:
+            # Any scope build rebuilds the apartment master, not only the
+            # apartment group: without K-apt it cannot build, and without the
+            # supplement it would drop the newer complexes, which the apply then
+            # deletes as stale (under the 10% cap: 851 of 20,000+ in 2026-12).
+            ensure_kapt()
             restore_apartment_supplement(url, key)
         for group in (name for name in groups if name not in {"academy", "transaction"}):
             for regions, slug in production_scopes():
