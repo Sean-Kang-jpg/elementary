@@ -137,6 +137,20 @@ def json_row_count(path: Path) -> int:
     return len(rows)
 
 
+def ensure_kapt() -> None:
+    """Fetch K-apt for a run whose apartment group is not due.
+
+    Every scope's build (school group included) rebuilds the apartment master from
+    the newest local kapt_basic_*.csv. The ETL workstation always has one; a remote
+    runner starts empty, and the builder then falls back to a 2025 file outside the
+    repository, so a school-only run failed (rehearsal 47096389982, 2026-12-03).
+    """
+    if any(OUTPUT_DIR.glob("kapt_basic_*.csv")):
+        return
+    print("no K-apt snapshot on this machine; fetching")
+    collect_apartment()
+
+
 def collect_apartment() -> list[dict[str, Any]]:
     run_script(str(BASE_DIR / "fetch_kapt_board_snapshot.py"))
     snapshot_date, xlsx_path = latest_dated_file("kapt_basic_*.xlsx", "kapt_basic_")
@@ -578,7 +592,13 @@ def main() -> None:
         # stay separately attributable.
         for regions, slug in production_scopes():
             ensure_schoolinfo(regions, slug)
-        if "apartment" in groups:
+        scope_groups = [name for name in groups if name not in {"academy", "transaction"}]
+        if scope_groups:
+            # Any scope build rebuilds the apartment master, not only the
+            # apartment group: without K-apt it cannot build, and without the
+            # supplement it would drop the newer complexes, which the apply then
+            # deletes as stale (under the 10% cap: 851 of 20,000+ in 2026-12).
+            ensure_kapt()
             restore_apartment_supplement(url, key)
         for group in (name for name in groups if name not in {"academy", "transaction"}):
             for regions, slug in production_scopes():

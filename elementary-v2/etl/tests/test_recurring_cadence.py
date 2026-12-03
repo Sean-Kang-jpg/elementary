@@ -207,5 +207,45 @@ class WatchdogTest(unittest.TestCase):
         self.assertEqual(watch.schedule_problems(fine, self.now), [])
 
 
+class SchoolOnlyRunTest(unittest.TestCase):
+    def run_groups(self, groups: list[str]) -> tuple:
+        with (
+            patch.object(sys, "argv", ["run_due_etl.py", "--rehearse"]),
+            patch.object(due.uploader, "credentials", return_value=("u", "k")),
+            patch.object(due, "due_groups", return_value=groups),
+            patch.object(due, "RunLock"),
+            patch.object(due, "production_scopes", return_value=[(["서울특별시"], "capital")]),
+            patch.object(due, "ensure_schoolinfo"),
+            patch.object(due, "ensure_kapt") as kapt,
+            patch.object(due, "restore_apartment_supplement") as supplement,
+            patch.object(due, "execute_group"),
+            patch.object(due, "publish_public_keys"),
+            patch.object(due, "run_script"),
+            patch.object(due, "run_academy_guard"),
+            redirect_stdout(io.StringIO()),
+        ):
+            due.main()
+        return kapt, supplement
+
+    def test_a_school_only_run_has_k_apt_and_the_supplement(self) -> None:
+        kapt, supplement = self.run_groups(["school"])
+        kapt.assert_called_once()
+        supplement.assert_called_once_with("u", "k")
+
+    def test_an_academy_only_run_builds_no_scope(self) -> None:
+        kapt, supplement = self.run_groups(["academy"])
+        kapt.assert_not_called()
+        supplement.assert_not_called()
+
+    def test_ensure_kapt_fetches_only_when_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, patch.object(due, "OUTPUT_DIR", Path(folder)), \
+                patch.object(due, "collect_apartment") as collect, redirect_stdout(io.StringIO()):
+            due.ensure_kapt()
+            collect.assert_called_once()
+            (Path(folder) / "kapt_basic_20261127.csv").write_text("x", encoding="utf-8")
+            due.ensure_kapt()
+            collect.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
