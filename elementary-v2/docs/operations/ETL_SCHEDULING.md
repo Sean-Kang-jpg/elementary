@@ -23,7 +23,53 @@ The repository-root workflow `.github/workflows/etl-portability-check.yml` is in
 
 The runner creates an untracked runtime manifest, rebuilds and audits all operational outputs, updates Supabase, retries at most three times, and calls staging cleanup after success. Serving rows are refreshed only after all master upserts and validations succeed.
 
-## GitHub Actions (monthly, from 2026-10)
+## Daily start, schedule-driven (from 2026-12, 강비서 #52)
+
+`.github/workflows/etl-recurring.yml` now starts **every day** at 18:15 UTC (03:15 KST) and
+`etl_schedules` alone decides what runs. The cadence of each source is its row's `cadence_unit`;
+the workflow carries no calendar of its own.
+
+| source (`etl_schedules`) | group | cadence | why |
+|---|---|---|---|
+| `kapt-basic` | apartment | monthly | K-apt posts its attachment irregularly, roughly monthly (files seen 09-22, 09-25, 11-27); owner decision 2026-10-04 |
+| `neis-academy` | academy | monthly | wholesale replacement of three serving tables, geocoding needs the Windows task (1st 21:00 KST) |
+| `schoolinfo-basic`, `schoolinfo-grade-students` | school | annual | 학교알리미 publishes once a year (grade statistics in May) |
+| `hakgudo-polygons` | - | disabled | 학구도 releases are detected by the Windows task and promoted by hand |
+| `molit-apartment-trade` | transaction | disabled (SQL 27) | linkage gate not yet passed |
+
+No collected source changes daily today. NEIS 학사일정 (`SchoolSchedule`) is not collected by
+any recurring job: only `scripts/collect-neis-poc.mjs` reads it, and no table or screen uses it.
+Making it a daily source needs its own table (SQL) and a consumer, a separate decision. Once a
+source has `cadence_unit = 'daily'`, the daily start runs it with no workflow change.
+
+- **Monthly sources wait for the 2nd.** `next_due_after` stores 00:00 KST on the 1st;
+  `run_due_etl.effective_due` holds a monthly source until 03:00 KST on the 2nd, after the Windows
+  task has uploaded the geocode cache, apartment supplement and shuttle register.
+- **Missed or failed days heal themselves.** `next_due_at` moves only when a source succeeds, so a
+  day GitHub skips or delays (2026-12-02's start was 21 hours late) or a failed run is picked up by
+  the next day's start.
+- **Quiet days write nothing.** When nothing is due the run prints the schedule table and exits:
+  no maintenance, no space reclaim, no realm guard (each still follows every apply/refresh).
+- **Failure issue.** A scheduled or `apply` run that fails **or is cancelled** (a job stopped by
+  `timeout-minutes` is "cancelled", which `failure()` alone missed) opens or comments on one
+  `etl-failure` issue titled `(Actions)`. After two failed scheduled days the issue holds further
+  scheduled applies (`Hold automatic writes` step) until someone closes it.
+- **Watchdog.** `.github/workflows/etl-watchdog.yml` (10:00 KST daily, read only) runs
+  `etl/check_etl_watch.py`: the recurring workflow is still enabled, it started from its schedule
+  within 50 hours, and no enabled source is overdue past its grace (2 days daily, 3 days otherwise,
+  counted from `effective_due`). Problems go to one `etl-watchdog` issue, closed automatically by the
+  next clean check. GitHub disables a public repository's schedules after 60 days without commits;
+  that disables the watchdog too, so a commit or a manual run is still needed in a quiet season.
+- **Rehearsal shows stale rows.** A rehearsal passes `--check-stale` to `run_recurring_etl.py`, which
+  reads production and reports what an apply would delete as stale (the 2026-11-02 failure:
+  `apartment_complex_master: remote 21,738 != staged 20,683`, rows K-apt had regrouped under new
+  ids; `apply_run` deletes them since `82a80be`). It writes `runtime/recurring_stale_<scope>_<date>.json`
+  and fails on the same 10% cap as the apply. A read timeout is recorded, not fatal.
+
+## GitHub Actions (monthly, 2026-10 to 2026-11)
+
+> Superseded by the daily start above; kept for the input, secret and rehearsal notes.
+
 
 2026-10-24: 복원 단계와 `Run due ETL groups` 사이에 로컬 입력 사전검사를 연결했다.
 `python -m etl.pivot_input_preflight --manifest etl/recurring_inputs_manifest.json`은

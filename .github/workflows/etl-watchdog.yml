@@ -1,0 +1,71 @@
+name: ETL Watchdog
+
+# Read-only check, once a day, that the Recurring ETL still runs and every
+# etl_schedules source is fresh (elementary-v2/etl/check_etl_watch.py). The
+# recurring workflow reports its own failures; this catches what it cannot:
+# a schedule GitHub skipped or disabled, or a source that stays overdue.
+# Problems go to one open issue labelled etl-watchdog, which closes itself
+# on the first clean check afterwards.
+
+on:
+  schedule:
+    # 01:00 UTC = 10:00 KST, about seven hours after the recurring start.
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read   # workflow state and its scheduled runs
+  issues: write
+
+concurrency:
+  group: etl-watchdog
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: elementary-v2
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      GITHUB_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the recurring ETL
+        run: python etl/check_etl_watch.py --output etl/runtime/etl_watch.json
+      - name: File or close the watchdog issue
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create etl-watchdog --repo "$GITHUB_REPOSITORY" --color D93F0B \
+            --description "정기 ETL 감시" 2>/dev/null || true
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label etl-watchdog --state open \
+            --json number --jq '.[0].number')
+          count=$(jq '.problems | length' etl/runtime/etl_watch.json)
+          if [ "$count" -eq 0 ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "감시 결과 정상으로 돌아왔습니다. $RUN_URL"
+            fi
+            echo "no problems"
+            exit 0
+          fi
+          body="$(jq -r '.problems[] | "- " + .' etl/runtime/etl_watch.json)
+
+          감시 실행: $RUN_URL"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --label etl-watchdog \
+              --title "정기 ETL 감시: 실행 누락·갱신 지연 $(date -u +%Y-%m-%d)" --body "$body"
+          fi
+          echo "::warning::$count ETL watchdog problem(s); see the issue"

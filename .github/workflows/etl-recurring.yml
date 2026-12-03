@@ -1,17 +1,21 @@
 name: Recurring ETL
 
-# Monthly refresh of every production region (decided 2026-10-04: once a month is
-# enough). Replaces the Windows Task Scheduler job once a scheduled run here has
-# completed and matched production. etl_schedules still decides what is due:
-# K-apt is monthly, Schoolinfo annual, so most months refresh apartments only.
+# Starts every day; etl_schedules decides what is due (decided 2026-12-03, 강비서 #52).
+# A source's cadence lives in its etl_schedules row, not here: K-apt and the academy
+# layer are monthly, Schoolinfo annual. A monthly source becomes due on the 1st but
+# waits until 03:00 KST on the 2nd, after the Windows task's uploads
+# (run_due_etl.effective_due). Most days nothing is due and the run writes nothing.
+# A day GitHub skips or delays, or a run that fails, is picked up by the next day's
+# start, because next_due_at only moves after a source succeeds.
 #
 # A manual run defaults to a rehearsal - collect, build and validate every scope
-# with no database writes. Choose `apply` only to write.
+# with no database writes, and report the rows an apply would delete as stale.
+# Choose `apply` only to write.
 
 on:
   schedule:
-    # 18:15 UTC on the 1st = 03:15 KST on the 2nd.
-    - cron: "15 18 1 * *"
+    # 18:15 UTC = 03:15 KST, every day.
+    - cron: "15 18 * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -36,7 +40,9 @@ concurrency:
 jobs:
   recurring-etl:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    # 2026-12-02's run took 3h05m with retries; a cancelled job does not count as
+    # failed, so the old 240 left little room. 330 is under the hosted runner's 6h cap.
+    timeout-minutes: 330
     defaults:
       run:
         working-directory: elementary-v2
@@ -56,6 +62,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Hold automatic writes while a failure is unresolved
+        # A failed scheduled apply is retried by the next day's start. After two
+        # failed days in a row it stops writing until someone closes the issue.
+        id: hold
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label etl-failure --state open \
+            --search 'in:title "(Actions)"' --json number --jq '.[0].number')
+          reports=0
+          if [ -n "$open" ]; then
+            reports=$((1 + $(gh issue view "$open" --repo "$GITHUB_REPOSITORY" --json comments --jq '.comments | length')))
+          fi
+          echo "open failure issue: ${open:-none}, failed scheduled runs reported: $reports"
+          if [ "$reports" -ge 2 ]; then
+            echo "hold=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::issue #$open has $reports failure reports; scheduled apply held until it is closed"
+          fi
       - name: Install the one non-stdlib dependency
         # pyproj converts sports-dojo permit coordinates (TM grid) to WGS84.
         run: python -m pip install --quiet pyproj
@@ -72,6 +97,7 @@ jobs:
           mkdir -p etl/runtime
           python -m etl.pivot_input_preflight --manifest etl/recurring_inputs_manifest.json > etl/runtime/recurring_input_preflight.json
       - name: Run due ETL groups
+        if: steps.hold.outputs.hold != 'true'
         env:
           MODE: ${{ github.event_name == 'schedule' && 'apply' || inputs.mode }}
           FORCE: ${{ inputs.force || 'none' }}
@@ -93,17 +119,23 @@ jobs:
           retention-days: 30
       - name: Open or update the failure issue
         # Scheduled and apply runs only; a failed rehearsal is someone watching already.
+        # cancelled() too: a job stopped by timeout-minutes is "cancelled", not "failed".
         # One open issue per failure stream: later failures comment on it.
-        if: failure() && (github.event_name == 'schedule' || inputs.mode == 'apply')
+        if: (failure() || cancelled()) && (github.event_name == 'schedule' || inputs.mode == 'apply')
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          JOB_STATUS: ${{ job.status }}
         run: |
-          body="월간 ETL(Actions)이 실패했습니다. 실행 로그: $RUN_URL
-          지난달 데이터는 그대로 남아 있습니다. 원인을 고친 뒤 workflow_dispatch(apply)로 다시 돌리고 이 이슈를 닫으세요."
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label etl-failure --state open --search "Actions" --json number --jq '.[0].number')
+          body="정기 ETL(Actions)이 끝나지 못했습니다(${JOB_STATUS}). 실행 로그: $RUN_URL
+          지난 데이터는 그대로 남아 있습니다. 예약 실행은 다음 날 03:15 KST에 한 번 더 시도하고, 이틀 연속 실패하면 이 이슈가 닫힐 때까지 쓰지 않습니다.
+          원인을 고친 뒤 workflow_dispatch(apply)로 다시 돌리고 이 이슈를 닫으세요."
+          gh label create etl-failure --repo "$GITHUB_REPOSITORY" --color B60205 \
+            --description "정기 ETL 실패" 2>/dev/null || true
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label etl-failure --state open \
+            --search 'in:title "(Actions)"' --json number --jq '.[0].number')
           if [ -n "$open" ]; then
             gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --label etl-failure --title "월간 ETL 실패 (Actions) $(date -u +%Y-%m-%d)" --body "$body"
+            gh issue create --repo "$GITHUB_REPOSITORY" --label etl-failure --title "정기 ETL 실패 (Actions) $(date -u +%Y-%m-%d)" --body "$body"
           fi

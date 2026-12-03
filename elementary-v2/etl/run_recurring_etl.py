@@ -28,6 +28,7 @@ from etl.region_registry import load_registry
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = BASE_DIR.parent
+RUNTIME_DIR = BASE_DIR / "runtime"
 DEFAULT_MANIFEST = BASE_DIR / "recurring_etl_manifest.json"
 AUDIT_REPORT = BASE_DIR / "local_outputs_20260320" / "backend_audit_report.json"
 SERVING_OUTPUT = BASE_DIR / "local_outputs_20260320" / "school_apartment_serving_v1.json"
@@ -630,6 +631,36 @@ def find_stale_rows(
     return stale
 
 
+def rehearse_stale_rows(
+    loaded: list[tuple[str, tuple[str, ...], list[dict[str, Any]]]],
+    regions: list[str],
+    slug: str,
+) -> dict[str, Any]:
+    """What an apply would delete as stale in this scope, read only.
+
+    The 2026-11-02 failure (remote 21,738 != staged 20,683) was rows K-apt had
+    regrouped under new ids; apply_run now deletes them. A rehearsal shows the
+    same counts, and stops on the same 10% cap, without writing anything.
+    A read that times out is recorded, not fatal: the apply retries it.
+    """
+    report: dict[str, Any] = {"scope": slug, "regions": regions, "checked_at": datetime.now().astimezone().isoformat()}
+    try:
+        url, key = uploader.credentials()
+        stale = find_stale_rows(url, key, loaded, regions)
+    except RuntimeError as error:
+        if "nothing was deleted" in str(error):
+            raise
+        report["error"] = str(error)[:500]
+        print(f"stale-row check skipped: {error}")
+    else:
+        report["stale_rows"] = {table: len(rows) for table, rows in stale.items()}
+        report["examples"] = {table: ["/".join(identity) for identity in rows[:5]] for table, rows in stale.items()}
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    path = RUNTIME_DIR / f"recurring_stale_{slug}_{datetime.now().date().isoformat()}.json"
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return report
+
+
 def apply_run(
     manifest: dict[str, Any],
     loaded: list[tuple[str, tuple[str, ...], list[dict[str, Any]]]],
@@ -748,6 +779,10 @@ def main() -> None:
     )
     parser.add_argument("--cities", nargs="*", default=(), help="restrict a single region to these cities")
     parser.add_argument("--trigger-type", choices=("manual", "scheduled", "retry"), default="manual")
+    parser.add_argument(
+        "--check-stale", action="store_true",
+        help="without --apply: read production and report the rows an apply would delete as stale",
+    )
     parser.add_argument("--attempt-number", type=int, default=1)
     args = parser.parse_args()
     if not 1 <= args.batch_size <= 1000:
@@ -791,6 +826,8 @@ def main() -> None:
             f"stored={len(body):,} compression={compression or 'source'}"
         )
     if not args.apply:
+        if args.check_stale:
+            rehearse_stale_rows(loaded, list(resolved_scope["regions"]), scope_slug_value)
         print("dry-run complete; apply SQL 11, then pass --apply")
         return
     apply_run(
