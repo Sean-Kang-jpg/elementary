@@ -3,6 +3,7 @@ const TABS = [
   { path: '/admin/etl', label: 'ETL' },
   { path: '/admin/social', label: '인스타그램' },
   { path: '/admin/partner', label: '학원 입력' },
+  { path: '/admin/demand', label: '희망 시간' },
 ]
 
 export default function AdminTabs() {

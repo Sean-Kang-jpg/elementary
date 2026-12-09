@@ -73,7 +73,7 @@
       "destination": "/app.html"
     },
     {
-      "source": "/admin/(etl|social|partner)",
+      "source": "/admin/(etl|social|partner|demand)",
       "destination": "/app.html"
     },
     {

@@ -1,0 +1,27 @@
+/* 희망 시간 알리기 시트(DemandRequestSheet). 바탕은 timetable-gap-map.css의 시트·칩. */
+.demand-form { gap: 10px; }
+.demand-lead, .demand-muted { margin: 0; font-size: 12px; color: #6b625a; }
+.demand-providers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.demand-providers button { display: grid; gap: 1px; min-height: 52px; padding: 6px 9px; text-align: left; border: 1px solid #ece4dc; border-radius: 12px; background: #fff; }
+.demand-providers button strong { font-size: 13px; color: #272720; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.demand-providers button span { font-size: 11px; color: #6b625a; }
+.demand-providers button[aria-pressed=true] { border-color: #c94f3a; background: #fff0eb; box-shadow: inset 0 0 0 1px #c94f3a; }
+.demand-providers button:disabled { opacity: .45; }
+.demand-more { justify-self: start; margin-top: 4px; font-size: 12px; color: #943b29; text-decoration: underline; }
+.demand-notice a { color: #943b29; text-decoration: underline; }
+.demand-error { color: #942f26; margin: 0; font-size: 13px; }
+.demand-done { display: grid; gap: 6px; margin: 8px 0; font-size: 13px; }
+.demand-done p { margin: 0; }
+.demand-done p:first-child { font-weight: 800; color: #235c36; font-size: 15px; }
+.demand-sent { margin: 12px 0 4px; padding-top: 8px; border-top: 1px solid #eee3da; font-size: 13px; }
+.demand-sent > p { margin: 0 0 4px; }
+.demand-sent ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.demand-sent li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid #eee3da; border-radius: 10px; }
+.demand-sent li small { color: #6b625a; }
+.demand-sent li button { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid #eadbd0; border-radius: 8px; font-size: 13px; color: #46352a; }
+@media (max-width: 360px) { .demand-providers { grid-template-columns: minmax(0, 1fr); } }
+.gap-menu-list .gap-demand { min-height: 44px; font-weight: 700; } .gap-menu-list .gap-demand small { font-weight: 500; color: #6b625a; }
+.gap-menu-list .gap-demand span { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.demand-search { display: grid; gap: 3px; margin-top: 8px; font-weight: 700; }
+.demand-search small { font-weight: 500; color: #6b625a; }
+.demand-search + .demand-providers, .demand-search + .demand-muted { margin-top: 6px; }

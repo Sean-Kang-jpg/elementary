@@ -199,3 +199,28 @@ export const trackPlanReturn = ({ days_since }: { days_since: number }): void =>
 export const trackHomeWorryClick = ({ worry_id }: { worry_id: string }): void => {
   track('home_worry_click', { worry_id })
 }
+
+/**
+ * 희망 시간 알리기(SQL 49, MEASUREMENT_PLAN 12절). 버튼 코드와 공개 학교 ID만 — 학원 키는 학교·학년과
+ * 묶이면 행동 추적이 촘촘해지므로 GA4에 싣지 않고 DB 집계로 본다.
+ */
+export const DEMAND_MEASUREMENT_VERSION = 'xp-1'
+export type DemandOpenFrom = 'gap' | 'nearby_list'
+
+export const trackDemandRequestOpen = ({ from, school_id }: { from: DemandOpenFrom; school_id: string }): void => {
+  track('demand_request_open', { from, school_id, measurement_version: DEMAND_MEASUREMENT_VERSION })
+}
+
+export const trackDemandRequestSubmit = (params: {
+  school_id: string; subject: string; grade: number; transport_need: string; start_when: string; weekdays: number; providers: number; from: DemandOpenFrom
+}): void => {
+  track('demand_request_submit', { ...params, has_type: 0, measurement_version: DEMAND_MEASUREMENT_VERSION })
+}
+
+export const trackDemandRequestFailure = ({ error_code, from }: { error_code: 'rate_limited' | 'auth' | 'network' | 'invalid' | 'not_deployed'; from: DemandOpenFrom }): void => {
+  track('demand_request_failure', { error_code, from, measurement_version: DEMAND_MEASUREMENT_VERSION })
+}
+
+export const trackDemandRequestWithdraw = ({ school_id, providers }: { school_id: string; providers: number }): void => {
+  track('demand_request_withdraw', { school_id, providers, measurement_version: DEMAND_MEASUREMENT_VERSION })
+}

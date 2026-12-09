@@ -560,3 +560,24 @@ React가 마운트된 뒤 발생한 일반 이벤트에는 `prerender`가 없다
 빠르게 지나가다 원래 그림으로 돌아온 경우는 기록하지 않는다. 그림은 지연 없이 바로 바뀐다.
 '우리 학교 오후' 자료(`home-showcase.json`)가 없는 화면은 그림이 바뀌지 않으므로 보내지 않는다.
 첫 화면의 기본 그림은 `day`라 처음 보낸 `school`이 첫 전환이다.
+
+## 11. 희망 시간 알리기 (2026-12-09, 강비서 #63 M1 · SQL 49)
+
+`measurement_version=xp-1`. 함수는 `utils/analytics.ts`의 `trackDemandRequest*`만 쓴다. 학원 키(`provider_key`)는
+학교·학년과 묶이면 행동 추적이 촘촘해지므로 **GA4에 싣지 않고** DB 집계(/admin/demand)로 본다. 직접 입력 값은 없다(모두 버튼 코드).
+
+| 이벤트 | 언제 | 매개변수 |
+| --- | --- | --- |
+| `demand_request_open` | 희망 시간 시트가 열릴 때 | `from`(`gap` 빈 시간 시트·시간표 메뉴 / `nearby_list` 학교 주변 기관 목록), `school_id` |
+| `demand_request_submit` | 서버 저장이 성공한 뒤 | `school_id`, `subject`(공개 학원 분류 키), `grade`(0=입학 전, 1~6), `transport_need`, `start_when`, `weekdays`(요일 수), `providers`(학원 수 1~3), `has_type`(유형 테스트 결과 동봉 여부 — B1 전이라 0), `from` |
+| `demand_request_failure` | 저장 실패 | `error_code`(`rate_limited`·`auth`·`network`·`invalid`·`not_deployed`), `from` |
+| `demand_request_withdraw` | 보낸 희망 시간 취소가 성공한 뒤 | `school_id`, `providers`(취소한 행 수) |
+
+보고서 5절의 B1 이벤트(`type_test_*`, `type_result_*`)와 C2의 `inquiry_text_copy`는 그 기능을 만들 때 같은 버전으로 더한다.
+`demand_request_open`의 `from`에서 보고서의 `map_detail`·`my_saved`는 이번 범위에 진입점이 없어 쓰지 않는다.
+
+맞춤 측정기준(이벤트 범위) 등록: `subject`, `transport_need`, `start_when`, `from`, `error_code`(이미 있으면 재사용).
+맞춤 측정항목: `weekdays`, `providers`, `grade`. 핵심 지표는 `demand_request_submit` 수(사용자 수 기준)이며,
+학원 쪽 반응은 GA4 밖(운영자 기록)이다.
+
+검증: `wherecho:analytics-debug=1`로 열고 시트를 열기·보내기·취소해 `window.__ANALYTICS_LOG__`에 네 이벤트가 위 매개변수로 남는지 본다.

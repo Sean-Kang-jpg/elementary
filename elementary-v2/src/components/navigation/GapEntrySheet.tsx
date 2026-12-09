@@ -1,3 +1,4 @@
+import { Megaphone } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { allowedWeekdays, timeOnDay } from '../../utils/schedule/dayTimes'
 import type { CalendarRange } from '../../utils/schedule/editing'
@@ -6,6 +7,7 @@ import { formatMinutes, toMinutes } from '../../utils/schedule/fromSchoolData'
 import { openGapEdit, type GapEdit } from '../../utils/schedule/gapEditing'
 import type { DayTime, ParticipationStatus, ScheduleEntry } from '../../utils/schedule/types'
 import GapDialog from './GapDialog'
+import '../demand/demand.css'
 import { DAY_NAMES, entryType } from './MyScheduleDay'
 
 const STATUS: Record<ParticipationStatus, string> = {
@@ -17,7 +19,7 @@ const TYPE_NAMES: Record<(typeof TYPES)[number], string> = { care: '돌봄', aft
 // 미선정·취소는 숨긴 일정 목록에서 다룬다. 시트에서는 지금 고르는 세 단계만.
 const SHOWN_STATUS: ParticipationStatus[] = ['considering', 'planned', 'applying', 'confirmed']
 
-export default function GapEntrySheet({ range, gap, entry, suggestions, reasons, onClose, onSave, onCourse, onRemove }: {
+export default function GapEntrySheet({ range, gap, entry, suggestions, reasons, onClose, onSave, onCourse, onRemove, onDemand }: {
   range: CalendarRange
   gap?: [number, number]
   entry?: ScheduleEntry
@@ -27,6 +29,8 @@ export default function GapEntrySheet({ range, gap, entry, suggestions, reasons,
   onSave: (draft: GapEdit) => boolean
   onCourse: (entry: ScheduleEntry) => boolean
   onRemove: (all: boolean) => boolean
+  /** 희망 시간 알리기(SQL 49)를 켠 학교의 빈 시간에서만 */
+  onDemand?: () => void
 }) {
   const [initial] = useState(() => entry ? {
     label: entry.label, kind: entry.kind === 'school' ? 'personal' as const : entry.kind,
@@ -69,6 +73,10 @@ export default function GapEntrySheet({ range, gap, entry, suggestions, reasons,
       <div className="gap-course-list">{suggestions.map(item => <button type="button" key={item.id} data-kind={item.kind}
         onClick={() => { if (onCourse(item)) onClose(); else setError('강좌를 저장하지 못했어요.') }}>
         <strong>{item.label}</strong><span>{formatMinutes(item.start!)}–{formatMinutes(item.end!)}</span></button>)}</div>
+    </section>}
+    {!entry && gap && onDemand && <section className="gap-course" data-testid="gap-demand" aria-label="이 시간에 다닐 학원 알리기">
+      <p><span>이 시간에 다닐 학원을 찾고 있나요?</span></p>
+      <div className="gap-menu-list"><button type="button" className="gap-demand" data-testid="gap-demand-open" onClick={onDemand}><span><Megaphone size={15} aria-hidden="true" /> 학원에 희망 시간 알리기 <small>· 이름·연락처 없이</small></span></button></div>
     </section>}
     <form className="gap-form" data-testid="gap-entry-form" onSubmit={submit}>
       <label>이름<input name="label" maxLength={80} required value={label} readOnly={!editable} placeholder="예: 도서관 읽기, 태권도" autoComplete="off" onChange={(event) => setLabel(event.target.value)} /></label>

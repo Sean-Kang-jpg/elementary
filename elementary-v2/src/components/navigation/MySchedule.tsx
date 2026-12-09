@@ -18,6 +18,8 @@ import { afternoonCareFor, answerReturn, answerStarterDismissal, coverageUntil, 
   hasScheduleDismissal, RETURN_OPTIONS, starterHasSlots, starterStep, type DismissalChoice, type ReturnAt } from '../../utils/schedule/starter'
 import type { ScheduleEntry, Weekday } from '../../utils/schedule/types'
 import { FRONTYARD_ENABLED } from '../../utils/features'
+import { demandOpenFor } from '../../utils/demand/pilot'
+import DemandRequestSheet from '../demand/DemandRequestSheet'
 import { frontyardPath } from '../../utils/urlState'
 import { followLink } from '../content/contentLinks'
 import GapDialog from './GapDialog'
@@ -47,6 +49,7 @@ export default function MySchedule({ school, entryYear, schoolControl, onNavigat
   const [dismissalDay, setDismissalDay] = useState<Weekday>(1)
   const [editing, setEditing] = useState<{ range: CalendarRange; gap?: [number, number]; entry?: ScheduleEntry } | null>(null)
   const [notice, setNotice] = useState<{ text: string; undo?: () => void } | null>(null)
+  const [demand, setDemand] = useState<{ weekday: number; start: string; end: string } | null>(null)
 
   useEffect(() => subscribePlans(() => setStore(readPlans())), [])
   // 토스트는 5초 뒤 사라진다(C안). 되돌리기는 그 안에 누른다.
@@ -87,6 +90,8 @@ export default function MySchedule({ school, entryYear, schoolControl, onNavigat
   const rawGap = coverage?.state === 'gaps' && FRONTYARD_ENABLED && until !== null ? firstGapSlot(visible, until) : null
   const gapAsk = rawGap ? frontyardPath(schoolId, rawGap, { write: true }) : null
   const activePlan = days[active - 1]
+  const demandOpen = !manual && demandOpenFor(schoolId)
+  const demandGap = demandOpen && until !== null ? firstGapSlot(visible, until) : null
 
   useEffect(() => {
     if (step !== 'return') return
@@ -246,6 +251,7 @@ export default function MySchedule({ school, entryYear, schoolControl, onNavigat
         {!manual && <button type="button" onClick={() => setPanel('return')}>보호자 귀가 시각 바꾸기</button>}
         <button type="button" onClick={() => setPanel('off-grid')}>격자 밖 · 숨긴 일정</button>
         {coverage && <p data-testid="plan-coverage" data-coverage={coverage.state}>{describeCoverage(coverage)}</p>}
+        {demandOpen && <button type="button" data-testid="plan-demand" onClick={() => { closePanel(); setDemand(demandGap ?? { weekday: active, start: '14:00', end: '15:00' }) }}>학원에 희망 시간 알리기</button>}
         {gapAsk && <a href={gapAsk} data-testid="plan-gap-ask" onClick={event => followLink(event, gapAsk, onNavigate)}>원하는 활동 알리기</a>}
         {step === 'care' && <>
           {offerCare && <button type="button" onClick={() => { if (answerCare(true)) closePanel() }}>학교 돌봄 후보 넣기</button>}
@@ -280,6 +286,12 @@ export default function MySchedule({ school, entryYear, schoolControl, onNavigat
         onClick={() => editEntry(entry.id, entry.weekdays.includes(active) ? active : entry.weekdays[0])}>{entry.label}</button>)}
     </div></GapDialog>}
     {editing && <GapEntrySheet range={editing.range} gap={editing.gap} entry={editing.entry} suggestions={suggestions} reasons={checks.get(editing.entry?.id ?? '') ?? []}
-      onClose={() => setEditing(null)} onSave={saveEntry} onCourse={saveCourse} onRemove={remove} />}
+      onClose={() => setEditing(null)} onSave={saveEntry} onCourse={saveCourse} onRemove={remove}
+      onDemand={demandOpen && editing.gap ? () => {
+        const [from, to] = editing.gap!
+        setDemand({ weekday: editing.range.weekday, start: formatMinutes(from), end: formatMinutes(to) })
+        setEditing(null)
+      } : undefined} />}
+    {demand && <DemandRequestSheet school={school} entryYear={entryYear} from="gap" initial={demand} onClose={() => setDemand(null)} />}
   </>
 }
