@@ -32,6 +32,7 @@ import ApartmentLoadErrorSheet from './components/apartment/ApartmentLoadErrorSh
 import { retryOnceOnTimeout } from './utils/transientError'
 import { readFavorites, subscribeFavorites, type FavoriteRecord } from './utils/favorites'
 import { initAnalytics, markEntry, rememberDetailEntry, takeEntry, track, trackDisplayedScreen, type EntrySource } from './utils/analytics'
+import type { TypeTestProfile } from './utils/typeTestProfile'
 import { takePrerenderHomeClick } from './utils/prerenderHomeClick'
 import {
   apartmentPath,
@@ -145,9 +146,12 @@ function MapApplication() {
   const latestProfile = useRef(profile)
   const [entryYear, setEntryYear] = useState<number | null>(() => readEntryYear() ?? readProfile().entryYear)
   const changeProfile = (update: (current: Profile) => Profile) => {
-    const next = update(latestProfile.current)
+    const hasProfile = hasSavedProfile()
+    const current: TypeTestProfile = hasProfile ? readProfile() : latestProfile.current
+    const { typeTestOnly, ...settings } = current
+    const next = update(settings)
     latestProfile.current = next
-    const first = !hasSavedProfile()
+    const first = !hasProfile || typeTestOnly === true
     setProfile(next)
     saveProfile(next)
     if (first) {
@@ -701,6 +705,7 @@ const TITLES: Record<AppView, string> = {
 
 const EtlMonitoringPage = lazy(() => import('./components/admin/EtlMonitoringPage'))
 const SocialAdminPage = lazy(() => import('./components/admin/SocialAdminPage'))
+const TypeTestPage = lazy(() => import('./components/typeTest/TypeTestPage'))
 const PartnerPage = lazy(() => import('./components/partner/PartnerPage'))
 const PartnerAdminPage = lazy(() => import('./components/admin/PartnerAdminPage'))
 
@@ -708,6 +713,9 @@ function App() {
   const isMonitoringRoute = window.location.pathname === '/admin/etl'
     || new URLSearchParams(window.location.search).get('view') === 'etl'
 
+  if (/^\/type(?:\/|$)/.test(window.location.pathname)) {
+    return <Suspense fallback={<main className="etl-center-state">불러오는 중</main>}><TypeTestPage /></Suspense>
+  }
   if (window.location.pathname === '/partner' || window.location.pathname === '/partner/') {
     return <Suspense fallback={<main className="etl-center-state">불러오는 중</main>}><PartnerPage /></Suspense>
   }

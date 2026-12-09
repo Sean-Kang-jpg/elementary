@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { getSchoolAfterschool, getSchoolDayEstimate } from '../../services/dataService'
 import type { SchoolAfterschool } from '../../types'
 import { funnelMeasurement } from '../../utils/analytics'
+import { typeTestPath } from '../../utils/typeTest'
 import { timetableContentChanged } from '../../utils/funnelMeasurement'
 import { describeCoverage, firstGapSlot, planCoverage } from '../../utils/schedule/coverage'
 import { removeEntryDay } from '../../utils/schedule/dayTimes'
@@ -242,6 +243,7 @@ export default function MySchedule({ school, entryYear, schoolControl, onNavigat
       <button type="button" aria-label="알림 닫기" onClick={() => setNotice(null)}>×</button></div>}
     {panel === 'menu' && <GapDialog title="시간표 안내" onClose={closePanel}>
       <div className="gap-menu-list">
+        <a href={typeTestPath('timetable', schoolId)}>우리 집 오후 유형 테스트</a>
         <p>이 브라우저에 초안을 저장해요. 예상·후보 일정은 학교 일정과 참여 여부를 확인해 주세요.</p>
         {!manual && <button type="button" onClick={() => setPanel('return')}>보호자 귀가 시각 바꾸기</button>}
         <button type="button" onClick={() => setPanel('off-grid')}>격자 밖 · 숨긴 일정</button>
