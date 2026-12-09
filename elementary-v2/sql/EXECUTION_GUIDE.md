@@ -654,6 +654,26 @@ total)을 돌려주고, 옛 이름은 그것을 불러 total을 돌려준다. �
    0이 아니면 마스터와 serving이 이미 달랐던 것이니 그 행을 본다(값은 44로 다시 만든 것과 같다).
 4. 되돌리기: SQL 44 다시 실행, `DROP FUNCTION IF EXISTS refresh_school_apartment_serving_changes();`
 
+## 49: 희망 시간 알리기 (2026-12-09, 강비서 #63 C1) — 운영 미적용, 승인 대기
+
+부모가 학원 1~3곳 × 과목 × 요일·시간 × 학년·오가는 방법·시작 시기를 버튼으로만 골라 보낸다(자유 입력 칸 없음).
+`demand_pilot_schools`(시범 8곳, 화면 `src/utils/demand/pilot.ts`와 단위 검사로 맞춤), `demand_requests`·`demand_request_slots`
+(RLS만, 정책 없음 — 브라우저 직접 접근 불가), 함수 `submit_demand_request`·`withdraw_demand_request`·`my_demand_requests`
+(authenticated = 익명 로그인), `demand_admin_report`(is_etl_admin, 3명 미만 칸은 NULL), `purge_demand_requests`(service_role)와
+pg_cron `demand-request-retention`(매월, 마지막 갱신 1년·취소 30일 뒤 삭제 — 처리방침 9항). SQL 33·45에 의존하지 않는다.
+선행: 12(is_etl_admin), 14(academy_address_serving), 36(pg_cron·익명 로그인·Turnstile).
+
+1. 로컬 검사(맨 Postgres 17, 운영 아님):
+   `psql -v ON_ERROR_STOP=1 -f sql/tests/supabase_stub.sql -f sql/tests/49_demand_requests_seed.sql -f sql/49_create_demand_requests.sql -f sql/tests/49_demand_requests_test.sql`
+   → `49 demand requests: all checks passed` (2026-12-09 통과. 되돌리기 뒤 다시 적용·두 번 적용도 확인)
+2. **처리방침 시행일**(`src/content/privacy.json` `effectiveDate`)을 배포일로 채운다 — 비워 두어 public-smoke가 막는다.
+3. SQL 편집기에서 `49` 실행. `SELECT school_id, region FROM demand_pilot_schools;` → 8행(학교가 school_master에 없으면 빠진다).
+   `select jobname, schedule from cron.job where jobname = 'demand-request-retention';` → 1행.
+4. 그 뒤 release 배포(화면은 함수가 없으면 '아직 준비 중인 기능이에요'로 실패하므로 순서는 SQL 먼저).
+5. 운영 확인: 시범 학교(예: 심곡초)의 우리집 일정 빈 시간 → '학원에 희망 시간 알리기'로 한 건 보내고 /admin/demand에서
+   권역 합계가 '3명 미만'으로 보이는지, 취소하면 목록에서 사라지는지 본다. 시험 행은 취소해 둔다(30일 뒤 삭제).
+6. 되돌리기: 화면의 시범 학교 목록을 비운 판을 배포한 뒤 `sql/49_rollback_demand_requests.sql`.
+
 ## ETL 쓰기량 규칙 (2026-12-09)
 
 - **바뀐 행만 쓴다.** 정기 apply(`run_recurring_etl.apply_run`)와 학원 갱신(`run_academy_refresh.apply_build`)은

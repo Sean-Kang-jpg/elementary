@@ -283,7 +283,7 @@ const SchoolDetail: React.FC<SchoolDetailProps> = ({ school, entryYear, isOpen, 
             dataAvailable={academyDataAvailable && assignsByZone && hasSchoolInformation}
           />
           {academyDataAvailable && assignsByZone && hasSchoolInformation && !academyLoading && !academyError && (
-            <div className="mt-5"><NearbyProviderList academies={schoolAcademies} schoolId={school.school_id} onNavigate={onOpenGuide} /></div>
+            <div className="mt-5"><NearbyProviderList academies={schoolAcademies} schoolId={school.school_id} schoolName={school.school_name} onNavigate={onOpenGuide} /></div>
           )}
           <DataFreshness sources={['neis-academy']} />
         </div>

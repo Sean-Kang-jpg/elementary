@@ -1,4 +1,4 @@
-import { Bus, CalendarPlus } from 'lucide-react'
+import { Bus, CalendarPlus, Megaphone } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AcademyAddress } from '../../types'
 import { getAcademyCategory, getInstitutionCategories } from '../../utils/academyCategories'
@@ -10,6 +10,9 @@ import { followLink } from '../content/contentLinks'
 import { NAVER_TITLE, naverMapSearchUrl } from '../../utils/naverMapLink'
 import { getPartnerProfiles, type PartnerProfile } from '../../services/partnerService'
 import { partnerPath } from '../../utils/partner/links'
+import { demandOpenFor } from '../../utils/demand/pilot'
+import { readProfile } from '../../utils/profile'
+import DemandRequestSheet from '../demand/DemandRequestSheet'
 import { PARTNER_BADGE, PARTNER_BADGE_TITLE, TRANSPORT_LABEL, confirmedLabel, gradeLine, sessionsLine, stopsLines } from '../../utils/partner/display'
 
 /**
@@ -67,16 +70,20 @@ const PAGE = 15
 interface NearbyProviderListProps {
   academies: AcademyAddress[]
   schoolId: string
+  /** 희망 시간 시트 제목 줄에 쓴다 */
+  schoolName?: string
   onNavigate: (path: string) => void
 }
 
-export default function NearbyProviderList({ academies, schoolId, onNavigate }: NearbyProviderListProps) {
+export default function NearbyProviderList({ academies, schoolId, schoolName = '', onNavigate }: NearbyProviderListProps) {
   const { state, dispatch } = useAppContext()
   const category = state.activityCategory
   const [shown, setShown] = useState(PAGE)
   const [adding, setAdding] = useState<string | null>(null)
   const [done, setDone] = useState<{ id: string; message: string; path?: string } | null>(null)
   const [profiles, setProfiles] = useState<PartnerProfile[]>([])
+  const [demandKey, setDemandKey] = useState<string | null>(null)
+  const demandOpen = demandOpenFor(schoolId)
   useEffect(() => {
     let active = true
     setProfiles([])
@@ -139,6 +146,13 @@ export default function NearbyProviderList({ academies, schoolId, onNavigate }: 
                       onClick={() => track('open_naver_map', { school_id: schoolId, position: index + 1, rank: row.rank, badges: row.badges.join(',') || 'none' })}>
                       네이버 지도에서 찾기</a></small>
                 </div>
+                {demandOpen && row.institution.key && /^(neis|dojo):/.test(row.institution.key) && (
+                  <button type="button" className="map-academy-icon" data-testid="demand-open-provider"
+                    aria-label={`${row.institution.name}에 희망 시간 알리기`} title="희망 시간 알리기"
+                    onClick={() => setDemandKey(row.institution.key!)}>
+                    <Megaphone size={18} aria-hidden="true" />
+                  </button>
+                )}
                 <button type="button" className="map-academy-icon" aria-expanded={adding === rowId}
                   aria-label={`${row.institution.name} 내 시간표에 추가`} title="내 시간표에 추가"
                   onClick={() => {
@@ -200,6 +214,10 @@ export default function NearbyProviderList({ academies, schoolId, onNavigate }: 
           더 보기 ({Math.min(PAGE, rows.length - shown)}곳)
         </button>
       )}
+      {demandOpen && <p className="text-[11px] leading-4 text-gray-500" data-testid="demand-list-hint">
+        확성기 버튼으로 다니고 싶은 요일·시간을 알릴 수 있어요. 이름·연락처 없이, 어디초가 모아 학원에 전할 자료로 써요.</p>}
+      {demandKey && <DemandRequestSheet school={{ id: schoolId, name: schoolName }} entryYear={readProfile().entryYear} from="nearby_list"
+        providerKey={demandKey} onClose={() => setDemandKey(null)} />}
       <p className="text-right text-[11px] text-gray-500">
         <a className="underline" data-testid="partner-entry-list" href={partnerPath({ entry: 'card', school: schoolId })}>이 학원 관계자세요? 정보 등록·수정</a>
       </p>

@@ -1,0 +1,22 @@
+/* /admin/demand — 희망 시간 집계 */
+.demand-admin h2 { margin: 0 0 8px; font-size: 16px; }
+.demand-admin h3 { margin: 14px 0 6px; font-size: 14px; }
+.demand-admin__numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.demand-admin__numbers div { padding: 8px 10px; border-radius: 8px; background: #f4f6f8; }
+.demand-admin__numbers dt { color: #6b7983; font-size: 12px; }
+.demand-admin__numbers dd { margin: 2px 0 0; font-size: 20px; font-weight: 800; }
+.demand-admin__grid-wrap { overflow-x: auto; margin: 8px 0; }
+.demand-admin__grid { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; min-width: 420px; }
+.demand-admin__grid caption { text-align: left; color: #6b7983; font-size: 12px; padding-bottom: 4px; }
+.demand-admin__grid th, .demand-admin__grid td { border: 1px solid #e4e9ed; padding: 4px 6px; text-align: center; min-width: 34px; }
+.demand-admin__grid th { background: #f4f6f8; font-weight: 700; }
+.demand-admin__grid td[data-level='hidden'] { color: #9aa6ae; background: repeating-linear-gradient(45deg, #fff, #fff 3px, #f1f3f5 3px, #f1f3f5 6px); }
+.demand-admin__grid td[data-level='some'] { background: #e2f2eb; color: #176347; font-weight: 800; }
+.demand-admin__grid td[data-level='high'] { background: #176347; color: #fff; font-weight: 800; }
+.demand-admin__breakdown { display: grid; gap: 6px; margin: 8px 0 0; font-size: 13px; }
+.demand-admin__breakdown div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; }
+.demand-admin__breakdown dt { color: #6b7983; }
+.demand-admin__breakdown dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.demand-admin__schools { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.demand-admin__schools li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #eef1f3; }
+.demand-admin__schools small { color: #6b7983; }
