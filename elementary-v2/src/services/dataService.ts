@@ -6,6 +6,7 @@ import { getSchoolNeighborhoodLabel } from '../utils/clusterUtils'
 import { DEFAULT_CENTERS, generateCacheKey, getDisplayMode } from '../utils/mapUtils'
 import { distanceKm, type NearbySchool } from '../utils/nearbySchools'
 import { plausibleParkingRatio } from '../utils/parking'
+import { toFeeDisclosure } from '../utils/feeDisclosure'
 
 export interface RegionData {
   region: string
@@ -904,10 +905,13 @@ const toAcademyAddress = (row: Record<string, unknown>): AcademyAddress => ({
       const subjects = Array.isArray(item.subjects) ? item.subjects.filter((value): value is string => typeof value === 'string') : undefined
       const key = typeof item.key === 'string' && item.key ? item.key : undefined
       const levels = Array.isArray(item.levels) ? item.levels.filter((value): value is string => typeof value === 'string') : []
+      // 교육청 신고 교습비: 기간이 적힌 항목만(utils/feeDisclosure.ts가 다시 거른다).
+      const fees = toFeeDisclosure(item.fees)
       return {
         name: String(item.name || ''), type: String(item.type || ''), realm: String(item.realm || ''), subjects, key,
         ...(item.shuttle_registered === true ? { shuttle_registered: true } : {}),
         ...(levels.length ? { levels } : {}),
+        ...(fees ? { fees } : {}),
       }
     })
     : [],
