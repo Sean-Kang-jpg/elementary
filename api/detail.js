@@ -1080,6 +1080,29 @@ const botFamily = (userAgent) => {
   return null
 }
 
+/**
+ * Edge cache for a rendered detail page.
+ *
+ * An apartment page only changes with the monthly ETL, and every edge miss runs
+ * five Supabase reads, one of them a scan of serving by name (SQL 46 indexes it).
+ * With a day's cache the ~46,500 apartment URLs a crawler walks were nearly all
+ * misses, which kept the database busy enough that its 3 s anon timeout cut off
+ * visitors' reads (2026-12-09 investigation). So a whole apartment page is kept
+ * for 30 days, the ETL's cycle; a deploy clears the edge cache, so a release
+ * after the monthly apply shows the new data at once.
+ *
+ * Kept short, as before: a partial page (a read failed; it may carry a wrong
+ * canonical) for a minute, and an apartment still waiting for a school (noindex)
+ * for a day, so it shows its school soon after the ETL links it. Schools and
+ * area hubs keep a day.
+ */
+const DAY = 86400
+const detailCacheControl = (type, page) => {
+  if (page.partial) return 'public, s-maxage=60'
+  if (type === 'apt' && !page.noindex) return `public, s-maxage=${30 * DAY}, stale-while-revalidate=${7 * DAY}`
+  return `public, s-maxage=${DAY}, stale-while-revalidate=${7 * DAY}`
+}
+
 const msBucket = (ms) => (ms < 500 ? 'lt500' : ms < 1000 ? 'lt1000' : ms < 2000 ? 'lt2000' : ms < 5000 ? 'lt5000' : 'ge5000')
 
 const afterResponse = (promise) => {
@@ -1152,14 +1175,12 @@ module.exports = async (req, res) => {
     }
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    // A day, and a week stale: the data changes with the monthly ETL, while an
-    // hour meant almost every crawler request was a cold MISS of 1-3 s (docs/seo).
+    // An hour meant almost every crawler request was a cold MISS of 1-3 s (docs/seo); see
+    // detailCacheControl for how long each kind of page is kept.
     // A page built with a read missing (usually a cold start's timeout) is served but kept
     // only a minute, so the next request rebuilds it whole instead of the edge holding the
-    // gap - for an apartment, a wrong canonical - for a day.
-    res.setHeader('Cache-Control', page.partial
-      ? 'public, s-maxage=60'
-      : 'public, s-maxage=86400, stale-while-revalidate=604800')
+    // gap - for an apartment, a wrong canonical - for a month.
+    res.setHeader('Cache-Control', detailCacheControl(type, page))
     res.status(200).send(inject(shell, page))
     countCrawl(req, type, '2xx', startedAt)
   } catch (error) {
@@ -1184,4 +1205,5 @@ module.exports = async (req, res) => {
 module.exports.__test = {
   inject, renderBody, renderAreaBody, keyFromSlug, readable, districtFromAddress, fetchShell,
   areaPage, areaPath, schoolPage, apartmentPage, nearbySummary, buildingGroupKey, byBuilding,
+  detailCacheControl,
 }
