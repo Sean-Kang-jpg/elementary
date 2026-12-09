@@ -701,6 +701,7 @@ const TITLES: Record<AppView, string> = {
 
 const EtlMonitoringPage = lazy(() => import('./components/admin/EtlMonitoringPage'))
 const SocialAdminPage = lazy(() => import('./components/admin/SocialAdminPage'))
+const TypeTestPage = lazy(() => import('./components/typeTest/TypeTestPage'))
 const PartnerPage = lazy(() => import('./components/partner/PartnerPage'))
 const PartnerAdminPage = lazy(() => import('./components/admin/PartnerAdminPage'))
 
@@ -708,6 +709,9 @@ function App() {
   const isMonitoringRoute = window.location.pathname === '/admin/etl'
     || new URLSearchParams(window.location.search).get('view') === 'etl'
 
+  if (/^\/type(?:\/|$)/.test(window.location.pathname)) {
+    return <Suspense fallback={<main className="etl-center-state">불러오는 중</main>}><TypeTestPage /></Suspense>
+  }
   if (window.location.pathname === '/partner' || window.location.pathname === '/partner/') {
     return <Suspense fallback={<main className="etl-center-state">불러오는 중</main>}><PartnerPage /></Suspense>
   }

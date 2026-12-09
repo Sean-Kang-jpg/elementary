@@ -23,6 +23,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Marked } from 'marked'
 import YAML from 'yaml'
+import { checkTypeTest } from './check-type-test.mjs'
+
+await checkTypeTest()
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const contentDir = path.join(projectRoot, 'src', 'content')

@@ -55,7 +55,7 @@ const entryPointOf = (path?: string): EntryPoint => {
 }
 
 /** Legacy local IDs and arbitrary query text are never transmitted as school IDs. */
-const publicSchool = (id: string | null): FunnelParams => id && /^B\d+$/i.test(id) ? { school_id: id.toUpperCase() } : {}
+export const publicSchool = (id: string | null): FunnelParams => id && /^B\d+$/i.test(id) ? { school_id: id.toUpperCase() } : {}
 
 const equalValue = (left: unknown, right: unknown): boolean => {
   if (left === right) return true

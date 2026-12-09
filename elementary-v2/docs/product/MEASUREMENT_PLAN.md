@@ -551,3 +551,17 @@ React가 마운트된 뒤 발생한 일반 이벤트에는 `prerender`가 없다
 빠르게 지나가다 원래 그림으로 돌아온 경우는 기록하지 않는다. 그림은 지연 없이 바로 바뀐다.
 '우리 학교 오후' 자료(`home-showcase.json`)가 없는 화면은 그림이 바뀌지 않으므로 보내지 않는다.
 첫 화면의 기본 그림은 `day`라 처음 보낸 `school`이 첫 전환이다.
+
+### 우리 집 오후 유형 테스트 (2026-12-09, B1)
+
+다섯 이벤트 모두 `measurement_version=xp-1`을 보낸다. 질문 ID와 선택지 ID는 `src/content/type-test.json`에서 읽는다. 답변 내용과 점수, 저장된 프로필, 하교 시각은 함께 보내지 않는다.
+
+| 이벤트 | 발화 조건 | 속성 |
+| --- | --- | --- |
+| `type_test_start` | 첫 질문이 보일 때 문서당 한 번 | `from` (home·timetable·guide·link·my) |
+| `type_test_step` | 선택지를 누를 때 | `step` (질문 ID), `answer` (선택지 ID) |
+| `type_test_complete` | 새 결과를 이 기기의 프로필에 저장한 뒤 | `primary_type`, `secondary_type` (없는 경우 none), `combo` (0/1) |
+| `type_result_apply` | 후보 일정을 실제 추가한 뒤 | `primary_type`, `items` (추가한 칸 수), `school_id` (공개 B숫자 ID) |
+| `type_result_share` | 링크 복사, 이미지 저장 또는 기기 공유를 선택할 때 | `primary_type`, `method` (link·image·native) |
+
+GA4 맞춤 측정기준 후보는 `primary_type`, `secondary_type`, `method`, `step`, `answer`이며, 맞춤 측정항목 후보는 `items`다. 기존 정의가 있으면 재사용한다.

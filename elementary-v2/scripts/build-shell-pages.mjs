@@ -229,6 +229,37 @@ const timetableHtml = contentPage({ pagePath: '/timetable', title: timetableMeta
   .replace('</head>', `<meta name="twitter:title" content="${escapeHtml(timetableMeta.xTitle)}"><meta name="twitter:description" content="${escapeHtml(timetableMeta.xDescription)}"></head>`)
 await writePage('/timetable', timetableHtml)
 
+const typeTest = JSON.parse(await fs.readFile(path.join(projectRoot, 'src/content/type-test.json'), 'utf8'))
+const typeTitle = `${typeTest.title} | 어디초`
+const quizPath = '/type/'
+const quizBody = `<main class="content-page__inner"><h1>${escapeHtml(typeTest.title)}</h1><p>질문에 답하려면 브라우저에서 자바스크립트를 켜 주세요.</p><a href="/timetable">우리집 일정</a></main>`
+await writePage(quizPath, contentPage({
+  pagePath: quizPath, title: typeTitle, description: '우리 집 오후가 굴러가는 방식을 알아보고 예시 하루를 시간표에 담아요.', body: quizBody,
+}).replace('</head>', '    <meta name="robots" content="noindex">\n  </head>'))
+
+for (const type of typeTest.types) {
+  const pagePath = `/type/${type.code}/`
+  const image = `${siteOrigin()}/type/${type.code}-og.png`
+  for (const [suffix, width, height] of [['og', 1200, 630], ['card', 1080, 1350]]) {
+    const png = await fs.readFile(path.join(outDir, 'type', `${type.code}-${suffix}.png`))
+    if (png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' || png.readUInt32BE(16) !== width || png.readUInt32BE(20) !== height) {
+      fail(`invalid ${suffix} image for ${type.code}`)
+    }
+  }
+  const title = `${type.name} | 어디초`
+  const body = `<main class="content-page__inner"><p>${escapeHtml(typeTest.title)}</p><h1>${escapeHtml(type.name)}</h1>
+  <p>${escapeHtml(type.summary)}</p><dl><dt>이런 집이에요</dt><dd>${escapeHtml(type.description)}</dd>
+  <dt>${escapeHtml(type.exampleLabel)}</dt><dd>${escapeHtml(type.exampleDay)}</dd>
+  <dt>먼저 확인할 것</dt><dd>${escapeHtml(type.firstCheck)}</dd></dl>
+  <p><a href="/type/?from=link&amp;start=1">나도 테스트하기</a></p></main>`
+  const html = contentPage({ pagePath, title, description: type.summary, body })
+    .replace(/(<meta property="og:image" content=")[^"]*/, '$1' + escapeHtml(image))
+    .replace(/(<meta property="og:image:alt" content=")[^"]*/, '$1' + escapeHtml(type.name))
+    .replace('</head>', `    <meta name="twitter:image" content="${escapeHtml(image)}">\n  </head>`)
+  await writePage(pagePath, html)
+}
+
+
 const sourcesHtml = (sources, verifiedAt) => '<aside class="content-sources" aria-label="근거 자료"><h2>근거 자료</h2><ul>'
   + sources.map((source) => `<li>${source.official ? '<span class="content-sources__official">공식</span>' : ''}<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)}</a></li>`).join('')
   + `</ul><p>내용 확인일 ${escapeHtml(verifiedAt)}</p></aside>`

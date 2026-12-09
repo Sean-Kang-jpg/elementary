@@ -64,3 +64,14 @@ export function readTypeResult(value: unknown): TypeResult | null {
   if (!primary || (value.secondary !== null && (!secondary || secondary.code === primary.code))) return null
   return { primary: primary.code, secondary: secondary?.code ?? null }
 }
+
+export type TypeTestSource = 'home' | 'timetable' | 'guide' | 'link' | 'my'
+
+export function typeTestPath(source: TypeTestSource, schoolId?: string | null, fresh = false): string {
+  const params = new URLSearchParams({ from: source })
+  if (schoolId && /^B\d+$/i.test(schoolId)) params.set('school', schoolId.toUpperCase())
+  if (fresh) params.set('start', '1')
+  return `/type/?${params}`
+}
+
+export const typeSharePath = (code: TypeCode): string => `/type/${code}/`
