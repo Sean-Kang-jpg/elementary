@@ -83,6 +83,8 @@ month and every Monday**; its first step reads `etl_schedules` once (`run_due_et
   apartment supplement is restored for any scope build (rehearsal 47096389982).
 - **Rehearsal shows stale rows.** A rehearsal passes `--check-stale` to `run_recurring_etl.py`, which
   reads production and reports what an apply would delete as stale, and fails on the same 10% cap.
+  It also reports `rows_to_write` (changed / built, per table) and the academy rehearsal prints
+  `n of m rows new or changed`: the write volume an apply would have, measured read only.
 
 ### Write volume, before and after
 
