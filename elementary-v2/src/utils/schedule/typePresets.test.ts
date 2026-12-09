@@ -13,6 +13,7 @@ test('reads the selected weekday and uses 12:50 for an unknown dismissal', () =>
   assert.equal(typeDismissal(2, [], [published]), null)
   const unconfirmed = { ...published, end: 820, timeAssumption: '13:40 하교 기본 가정' }
   assert.equal(typeDismissal(1, [unconfirmed], []), null)
+  assert.equal(typeDismissal(1, [{ ...unconfirmed, userOverride: { end: 800 } }], []), 800)
   assert.equal(TYPE_DISMISSAL_FALLBACK, 770)
   assert.equal(typeDismissal(1, [{ ...published, userOverride: { end: 800 } }], [published]), 800)
 })

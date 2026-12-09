@@ -17,7 +17,7 @@ export function typeDismissal(weekday: Weekday, saved: readonly ScheduleEntry[],
   for (const raw of [...saved, ...published]) {
     if (raw.kind !== 'school' || raw.term === 'vacation' || !raw.weekdays.includes(weekday)) continue
     const entry = effectiveEntry(raw)
-    if (!entry || entry.timeAssumption?.endsWith('하교 기본 가정')) continue
+    if (!entry || (raw.userOverride?.end === undefined && entry.timeAssumption?.endsWith('하교 기본 가정'))) continue
     const { end } = entryForDay(entry, weekday)
     if (end !== null) return end
   }

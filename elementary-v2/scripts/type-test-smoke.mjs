@@ -12,7 +12,10 @@ export async function smokeTypeTest({ baseUrl, projectRoot, run, waitFor, assert
   await fs.mkdir(photos, { recursive: true })
   const open = target => run(['open', new URL(target, base).href, '--init-script', fixture], { quiet: true })
   const evalPage = code => run(['eval', code], { quiet: true })
-  const click = selector => run(['click', selector], { quiet: true })
+  const click = selector => {
+    evalPage(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' }); true`)
+    return run(['click', selector], { quiet: true })
+  }
   const screenshot = filename => run(['screenshot', path.join(photos, filename)], { quiet: true })
   const profile = "JSON.parse(localStorage.getItem('wherecho:profile-v1'))"
   const plan = "JSON.parse(localStorage.getItem('elementary-schedule-plans-v1')).plans[0]"
@@ -21,7 +24,7 @@ export async function smokeTypeTest({ baseUrl, projectRoot, run, waitFor, assert
   const demo = {
     schoolId: 'B900000004', schoolName: '예시초등학교', entryYear: 2027, updatedAt: '2026-12-09T00:00:00Z',
     entries: [{ id: 'existing', label: '기존 일정', kind: 'personal', weekdays: [1], start: 900,
-      end: 930, evidence: 'confirmed', participation: 'planned' }],
+      end: 930, evidence: 'confirmed', participation: 'confirmed' }],
   }
 
   open('/timetable')
@@ -63,10 +66,17 @@ export async function smokeTypeTest({ baseUrl, projectRoot, run, waitFor, assert
   click('.type-example summary')
   evalPage("document.querySelector('.type-example').scrollIntoView(); true")
   screenshot('03-candidates.png')
+  click('.type-example__notice button')
+  assertPage(`${plan}.entries.length === 1 && ${plan}.entries[0].id === 'existing'`, 'B1 can undo a batch without removing existing entries')
   click('.type-example .type-primary')
-  assertPage(`${plan}.entries.length === 5 && ${event('type_result_apply')}.length === 1`, 'B1 duplicate apply leaves entries and measurement unchanged')
+  click('.type-example .type-primary')
+  assertPage(`${plan}.entries.length === 5 && ${event('type_result_apply')}.length === 2`, 'B1 duplicate apply leaves entries and measurement unchanged')
   click('.type-share button')
   assertPage(`${event('type_result_share')}[0]?.params.method === 'link'`, 'B1 link action is measured')
+  click('.type-example__notice a')
+  await waitFor("document.querySelectorAll('[data-testid=gap-event][data-candidate]').length === 4 && document.querySelector('[data-testid=gap-day]')?.textContent.includes('기존 일정')", 'B1 timetable renders the batch as four editable candidates next to the existing event')
+  click('button[aria-label="시간표 안내 및 설정"]')
+  assertPage("document.querySelector('.gap-menu-list a[href^=\"/type/?from=timetable&school=\"]')", 'B1 timetable menu preserves the school in the quiz link')
   open(testPath)
   await waitFor("document.querySelector('.type-result h1')?.textContent === '학교 중심형'", 'B1 restores the local result after reload')
   assertPage(`${event('type_test_complete')}.length === 0 && ${event('type_test_start')}.length === 0`, 'B1 a restored result is not measured as a new quiz')
