@@ -1,6 +1,6 @@
 {
-  "_comment": "개인정보처리방침에서 운영자가 정해야 하는 값. 비어 있으면(null) public-smoke가 실패해 배포를 막는다. retentionMonths는 GA4 관리 > 데이터 설정 > 데이터 보관의 값과 같아야 한다 — 그 설정을 바꾸면 여기도 바꾸고 시행일을 갱신한다. 2026-12-09: 9항(희망 시간 알리기, SQL 49)을 더하며 시행일을 비워 두었다 — 배포일을 정해 \"2026년 12월 N일 (9항 학원에 희망 시간 알리기 추가)\"로 채워야 public-smoke가 통과한다.",
-  "effectiveDate": null,
+  "_comment": "개인정보처리방침에서 운영자가 정해야 하는 값. 비어 있으면(null) public-smoke가 실패해 배포를 막는다. retentionMonths는 GA4 관리 > 데이터 설정 > 데이터 보관의 값과 같아야 한다 — 그 설정을 바꾸면 여기도 바꾸고 시행일을 갱신한다.",
+  "effectiveDate": "2026년 12월 9일 (9항 학원에 희망 시간 알리기 추가)",
   "frontyardRetentionYears": 1,
   "officerName": "어디초 관리자",
   "officerEmail": "scalealpha0@gmail.com",

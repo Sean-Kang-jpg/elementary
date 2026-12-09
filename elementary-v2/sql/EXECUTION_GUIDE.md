@@ -668,7 +668,7 @@ pg_cron `demand-request-retention`(매월, 마지막 갱신 1년·취소 30일 �
 1. 로컬 검사(맨 Postgres 17, 운영 아님):
    `psql -v ON_ERROR_STOP=1 -f sql/tests/supabase_stub.sql -f sql/tests/49_demand_requests_seed.sql -f sql/49_create_demand_requests.sql -f sql/tests/49_demand_requests_test.sql`
    → `49 demand requests: all checks passed` (2026-12-09 통과. 되돌리기 뒤 다시 적용·두 번 적용도 확인)
-2. **처리방침 시행일**(`src/content/privacy.json` `effectiveDate`)을 배포일로 채운다 — 비워 두어 public-smoke가 막는다.
+2. 처리방침 시행일(`src/content/privacy.json` `effectiveDate`)은 배포일 2026-12-09로 채웠다.
 3. SQL 편집기에서 `49` 실행. `SELECT school_id, region FROM demand_pilot_schools;` → 8행(학교가 school_master에 없으면 빠진다).
    `select jobname, schedule from cron.job where jobname = 'demand-request-retention';` → 1행.
    `select count(*) from search_demand_providers('수학', 'B000003979');` → 1~20(수원·용인 학원 이름 찾기).
