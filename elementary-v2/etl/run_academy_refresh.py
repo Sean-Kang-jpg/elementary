@@ -671,6 +671,12 @@ def main() -> None:
             raise RuntimeError(f"regions would shrink more than {SHRINK_LIMIT:.0%}: {', '.join(plan['blocked_regions'])}")
 
         if not args.apply:
+            # Read only: how many rows an apply would upsert (etl_write_diff).
+            report["plan"]["rows_to_write"] = {}
+            for table, rows in build.items():
+                changed = len(changed_only(url, key, table, list(rows.values())))
+                report["plan"]["rows_to_write"][table] = [changed, len(rows)]
+                print(f"{table}: {changed:,} of {len(rows):,} rows new or changed", flush=True)
             report["result"] = "rehearsed; nothing written"
             return
 

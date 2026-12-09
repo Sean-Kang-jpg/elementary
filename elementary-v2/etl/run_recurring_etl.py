@@ -689,6 +689,11 @@ def rehearse_stale_rows(
     else:
         report["stale_rows"] = {table: len(rows) for table, rows in stale.items()}
         report["examples"] = {table: ["/".join(identity) for identity in rows[:5]] for table, rows in stale.items()}
+        # What an apply would write (etl_write_diff), read only: the same comparison
+        # apply_run makes, so a rehearsal measures a run's write volume beforehand.
+        writes = rows_to_write(url, key, loaded, regions)
+        built = {table: len(rows) for table, _, rows in loaded}
+        report["rows_to_write"] = {table: [len(rows), built[table]] for table, _, rows in writes}
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
     path = RUNTIME_DIR / f"recurring_stale_{slug}_{datetime.now().date().isoformat()}.json"
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
