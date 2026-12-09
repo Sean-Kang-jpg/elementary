@@ -9,6 +9,7 @@ import DetailTabs from '../ui/DetailTabs'
 import DataFreshness from '../ui/DataFreshness'
 import CareCenterMorningInfo from '../care/CareCenterMorningInfo'
 import AcademyTimetableForm from './AcademyTimetableForm'
+import FeeDisclosureDetails from '../academy/FeeDisclosureDetails'
 import { followLink } from '../content/contentLinks'
 import { NAVER_TITLE, naverMapSearchUrl } from '../../utils/naverMapLink'
 import { readSavedAcademies, sameAcademy, subscribeSavedAcademies, toggleSavedAcademy } from '../../utils/savedAcademies'
@@ -90,6 +91,7 @@ export default function MapPlaceDetail({ place, onNavigate }: { place: SelectedM
                 <small className="text-gray-500">{[institution.type, institution.realm].filter(Boolean).join(' · ')}
                   {institution.name && <>{' · '}<a className="text-blue-700 underline" href={naverMapSearchUrl(institution.name, place.data.district)}
                     target="_blank" rel="noopener noreferrer" title={NAVER_TITLE}>네이버 지도에서 찾기</a></>}</small>
+                {institution.fees && <FeeDisclosureDetails fees={institution.fees} />}
                 {place.kind === 'activity' && institution.key && /^(neis|dojo):/.test(institution.key) && (
                   <a className="block text-[11px] text-gray-500 underline" data-testid="partner-entry-card"
                     href={partnerPath({ entry: 'card', academy: institution.key, name: institution.name })}>이 학원 관계자세요? 정보 등록·수정</a>
@@ -108,6 +110,7 @@ export default function MapPlaceDetail({ place, onNavigate }: { place: SelectedM
           <p className="text-xs text-gray-600">초등학생 대상 강좌와 모집 여부는 기관에 확인하세요. 시간표에 담아도 학원 신청이 되지는 않아요.</p>
         </> : <>
           <p className="text-sm">출처: NEIS 학원·교습소정보, 체육도장업 인허가, 전국체육시설 정보, 학교안전지원시스템 통학버스 등록현황</p>
+          <p className="text-xs text-gray-600">교육청 신고 교습비는 NEIS 학원·교습소정보의 교습비 공시 중 항목 이름에 기간(4주·8회·3개월 등)이 적힌 것만 보여요. 신고 금액이라 실제 청구액과 다를 수 있어요. 기준일은 NEIS에 교육청 등록 정보가 반영된 날이에요.</p>
           <p className="text-xs text-gray-600">분야는 기관명·공시 분류를 바탕으로 나눈 참고 정보이며 초등 대상 강좌의 확정 분류가 아닙니다. 직선거리는 단지 중심 또는 동별 좌표를 기준으로 계산합니다.</p>
           <DataFreshness sources={['neis-academy']} />
         </>}

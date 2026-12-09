@@ -6,6 +6,7 @@ import { lacksVehicleData, rankProviders, type ProviderBadge } from '../../utils
 import { useAppContext } from '../../contexts/AppContext'
 import { track } from '../../utils/analytics'
 import AcademyTimetableForm from '../map/AcademyTimetableForm'
+import FeeDisclosureDetails from './FeeDisclosureDetails'
 import { followLink } from '../content/contentLinks'
 import { NAVER_TITLE, naverMapSearchUrl } from '../../utils/naverMapLink'
 import { getPartnerProfiles, type PartnerProfile } from '../../services/partnerService'
@@ -108,6 +109,7 @@ export default function NearbyProviderList({ academies, schoolId, schoolName = '
       elementary: ranked.filter((row) => row.badges.includes('elementary')).length,
       shuttle: ranked.filter((row) => row.badges.includes('shuttle')).length,
       partner: ranked.filter((row) => row.institution.partner).length,
+      fees: ranked.filter((row) => row.institution.fees).length,
     })
   }, [ranked, schoolId])
 
@@ -190,6 +192,10 @@ export default function NearbyProviderList({ academies, schoolId, schoolName = '
                   <span key={item.key} className="rounded-full px-2 py-0.5 text-xs" style={{ color: item.color, backgroundColor: item.softColor }}>{item.label}</span>
                 ))}
               </div>
+              {row.institution.fees && (
+                <FeeDisclosureDetails fees={row.institution.fees}
+                  onOpen={() => track('open_provider_fees', { school_id: schoolId, position: index + 1, rank: row.rank, fee_items: row.institution.fees!.items.length })} />
+              )}
               {adding === rowId && (
                 <AcademyTimetableForm label={`${categories[0]?.label ?? '학원'} · ${row.institution.name}`}
                   providerKey={row.institution.key} onNavigate={onNavigate}

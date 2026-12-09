@@ -134,6 +134,9 @@ class StaleRehearsalTest(unittest.TestCase):
             patch.object(recurring, "RUNTIME_DIR", Path(folder)),
             patch.object(recurring.uploader, "credentials", return_value=("u", "k")),
             patch.object(recurring, "remote_scope_keys", return_value=remote),
+            # The read an apply would make to find changed rows: 3 of 100 differ.
+            patch.object(recurring, "rows_to_write",
+                         side_effect=lambda url, key, loaded, regions: [(t, k, r[:3]) for t, k, r in loaded]),
             patch.object(recurring, "request_json") as request,
             redirect_stdout(io.StringIO()),
         ):
@@ -147,6 +150,7 @@ class StaleRehearsalTest(unittest.TestCase):
         remote = {(f"KAPT:{n}",) for n in range(100)} | {("APT:old1",), ("APT:old2",)}
         report = self.run_report(remote)
         self.assertEqual(report["stale_rows"], {"apartment_complex_master": 2})
+        self.assertEqual(report["rows_to_write"], {"apartment_complex_master": [3, 100]})
         self.assertEqual(report["examples"]["apartment_complex_master"], ["APT:old1", "APT:old2"])
 
     def test_over_the_cap_fails_like_the_apply(self) -> None:
