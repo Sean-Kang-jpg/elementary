@@ -51,7 +51,10 @@ class PreflightConnectionTest(unittest.TestCase):
         self.assertIn("--manifest etl/recurring_inputs_manifest.json", gate_step)
         self.assertNotIn("--all", gate_step)
         self.assertNotIn("continue-on-error", gate_step)
-        self.assertNotIn("if:", gate_step)
+        # Skipped only together with everything else when nothing is due; never
+        # bypassed (always(), continue-on-error) so a failed check stops the run.
+        conditions = [line.strip() for line in gate_step.splitlines() if line.strip().startswith("if:")]
+        self.assertEqual(conditions, ["if: steps.due.outputs.due == 'true'"])
         self.assertIn(
             "> etl/runtime/recurring_input_preflight.json", gate_step,
         )

@@ -20,6 +20,7 @@ from typing import Any
 if __package__ in (None, ""):  # `python etl/run_recurring_etl.py`
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import etl_write_diff as diff
 import upload_operational_masters as uploader
 
 from etl.fetch_schoolinfo_2026 import build_scopes, scope_slug
@@ -368,46 +369,79 @@ KST = timezone(timedelta(hours=9))
 def next_due_after(completed_at: datetime, cadence_unit: str, cadence_value: int) -> datetime | None:
     """When a source that just succeeded is due again.
 
-    A monthly source is due at 00:00 KST on the 1st of the next month, whatever
-    day it finished. A fixed day count drifts: the Nov 6 recovery plus 27 days
-    was Dec 3, a day after Dec 2's scheduled start, which then skips the month.
+    A monthly source is due at 00:00 KST on the 1st of a month, whatever day it
+    finished. A fixed day count drifts: the Nov 6 recovery plus 27 days was Dec 3,
+    a day after Dec 2's scheduled start, which then skips the month.
+
+    ``cadence_value`` months are calendar-aligned: the next month after the one
+    the run finished in whose number is a multiple of it. 1 is every month, 3 is
+    March, June, September and December, 6 is June and December, 12 is December.
+    So a run that finished late (a failure recovered on the 20th) does not move
+    the next one later, and every source with the same cadence is due together.
     """
     if cadence_unit == "monthly":
         local = completed_at.astimezone(KST)
-        months = local.month - 1 + cadence_value
-        return local.replace(year=local.year + months // 12, month=months % 12 + 1, day=1,
+        step = min(max(int(cadence_value), 1), 12)
+        year, month = local.year, local.month
+        while True:
+            year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+            if month % step == 0 or step == 1:
+                break
+        return local.replace(year=year, month=month, day=1,
                              hour=0, minute=0, second=0, microsecond=0)
     cadence_days = {"daily": 1, "weekly": 7, "annual": 365}.get(cadence_unit)
     return completed_at + timedelta(days=cadence_days * cadence_value) if cadence_days else None
 
 
+def update_schedule(url: str, key: str, source_name: str, completed_at: datetime,
+                    run_id: str | None = None) -> datetime | None:
+    """Move one source's next_due_at after it succeeded; returns the new due time."""
+    quoted = urllib.parse.quote(source_name, safe="")
+    schedules = request_json(
+        url,
+        key,
+        "GET",
+        f"/rest/v1/etl_schedules?source_name=eq.{quoted}&select=cadence_unit,cadence_value",
+    )
+    if not schedules:
+        return None
+    next_due = next_due_after(completed_at, schedules[0]["cadence_unit"],
+                              int(schedules[0]["cadence_value"]))
+    payload = {
+        "last_success_at": completed_at.isoformat(),
+        "next_due_at": next_due.isoformat() if next_due else None,
+        "updated_at": completed_at.isoformat(),
+    }
+    if run_id:
+        payload["last_run_id"] = run_id
+    request_json(
+        url,
+        key,
+        "PATCH",
+        f"/rest/v1/etl_schedules?source_name=eq.{quoted}",
+        payload,
+        "return=minimal",
+    )
+    return next_due
+
+
 def update_schedules(url: str, key: str, run_id: str, manifest: dict[str, Any]) -> None:
     completed_at = datetime.now().astimezone()
     for snapshot in manifest["snapshots"]:
-        source_name = urllib.parse.quote(snapshot["source_name"], safe="")
-        schedules = request_json(
-            url,
-            key,
-            "GET",
-            f"/rest/v1/etl_schedules?source_name=eq.{source_name}&select=cadence_unit,cadence_value",
-        )
-        if not schedules:
-            continue
-        next_due = next_due_after(completed_at, schedules[0]["cadence_unit"],
-                                  int(schedules[0]["cadence_value"]))
-        request_json(
-            url,
-            key,
-            "PATCH",
-            f"/rest/v1/etl_schedules?source_name=eq.{source_name}",
-            {
-                "last_run_id": run_id,
-                "last_success_at": completed_at.isoformat(),
-                "next_due_at": next_due.isoformat() if next_due else None,
-                "updated_at": completed_at.isoformat(),
-            },
-            "return=minimal",
-        )
+        update_schedule(url, key, snapshot["source_name"], completed_at, run_id)
+
+
+def mark_source_refreshed(source_name: str) -> datetime | None:
+    """For a source refreshed by hand (school notices): record it and move its due date.
+
+    Uses SUPABASE_URL / SUPABASE_SERVICE_KEY like every loader. A missing schedule
+    row (SQL 47 not applied) is a no-op.
+    """
+    url, key = uploader.credentials()
+    due = update_schedule(url, key, source_name, datetime.now().astimezone())
+    if due:
+        print(f"etl_schedules: {source_name} refreshed; next due {due.date().isoformat()}")
+    return due
 
 
 def scope_checks(
@@ -661,6 +695,69 @@ def rehearse_stale_rows(
     return report
 
 
+def live_rows_for_scope(
+    url: str, key: str, table: str, keys: tuple[str, ...], rows: list[dict[str, Any]], regions: list[str]
+) -> dict[tuple[str, ...], dict[str, Any]]:
+    """Production rows a scope's build would overwrite, by identity, with the built columns."""
+    columns = diff.compared_columns(rows)
+    get = lambda path: request_json(url, key, "GET", f"/rest/v1/{path}", timeout=90)  # noqa: E731
+    if table in uploader.REGION_COLUMN_TABLES:
+        live: dict[tuple[str, ...], dict[str, Any]] = {}
+        for region in regions:
+            live.update(diff.fetch_live_rows(get, table, keys, columns,
+                                             filters=f"region=eq.{urllib.parse.quote(region)}"))
+        return live
+    return diff.fetch_live_rows(get, table, keys, columns, first_key_values=(row[keys[0]] for row in rows))
+
+
+def rows_to_write(
+    url: str,
+    key: str,
+    loaded: list[tuple[str, tuple[str, ...], list[dict[str, Any]]]],
+    regions: list[str],
+) -> list[tuple[str, tuple[str, ...], list[dict[str, Any]]]]:
+    """Each table's new or changed rows; every row when production cannot be read.
+
+    A read that fails (a timeout on a slow day) falls back to writing the whole
+    table, which is what every apply did before 2026-12: slower and heavier, never
+    wrong.
+    """
+    result = []
+    for table, keys, rows in loaded:
+        try:
+            live = live_rows_for_scope(url, key, table, keys, rows, regions)
+        except RuntimeError as error:
+            print(f"could not read live {table} ({str(error)[:200]}); writing all {len(rows):,} rows")
+            result.append((table, keys, rows))
+            continue
+        changed = diff.changed_rows(rows, keys, live)
+        print(f"{table}: {len(changed):,} of {len(rows):,} rows new or changed")
+        result.append((table, keys, changed))
+    return result
+
+
+def refresh_serving_changes(url: str, key: str) -> dict[str, int]:
+    """Bring serving in line with the masters, writing only the rows that differ (SQL 48).
+
+    Before SQL 48 the only refresh is the full DELETE + INSERT of every row, so
+    the ledger counts the whole table twice.
+    """
+    try:
+        rows = request_json(url, key, "POST", "/rest/v1/rpc/refresh_school_apartment_serving_changes",
+                            {}, timeout=330) or []
+    except RuntimeError as error:
+        if "PGRST202" not in str(error) and "HTTP 404" not in str(error):
+            raise
+        total = uploader.refresh_serving(url, key)
+        diff.record_writes("school_apartment_serving", 2 * total, note="full rebuild (SQL 48 not applied)")
+        return {"inserted": total, "updated": 0, "deleted": total, "total": total, "full": 1}
+    result = {name: int(rows[0][name]) for name in ("inserted", "updated", "deleted", "total")}
+    diff.record_writes("school_apartment_serving", result["inserted"] + result["updated"] + result["deleted"])
+    print(f"serving refreshed: +{result['inserted']:,} ~{result['updated']:,} -{result['deleted']:,} "
+          f"(total {result['total']:,})")
+    return result
+
+
 def apply_run(
     manifest: dict[str, Any],
     loaded: list[tuple[str, tuple[str, ...], list[dict[str, Any]]]],
@@ -673,26 +770,34 @@ def apply_run(
     resolved_scope = manifest.get("resolved_scope") or resolve_scope(manifest)
     url, key = uploader.credentials()
     row_counts = {table: len(rows) for table, _, rows in loaded}
+    regions = list(resolved_scope["regions"])
     run_id = create_run(url, key, manifest, row_counts, trigger_type, attempt_number)
     print(f"created ETL run: {run_id}")
     try:
         archive_snapshots(url, key, run_id, manifest)
-        for table, keys, rows in loaded:
+        # Read before any write: only new or changed rows are staged and upserted
+        # (etl_write_diff). An unchanged row rewritten is a dead tuple, and the
+        # 2026-12-02 apply rewrote about 360,000 of them for a few hundred changes.
+        writes = rows_to_write(url, key, loaded, regions)
+        for table, keys, rows in writes:
             stage_rows(url, key, run_id, table, keys, rows, batch_size)
-        regions = list(resolved_scope["regions"])
+            # Staged, then purged at the end of the run: two writes per row.
+            diff.record_writes("etl_staging_rows", 2 * len(rows))
         # Measured before any write, so a share over the cap stops the run while
         # production still matches last month.
         stale = find_stale_rows(url, key, loaded, regions)
-        for table, keys, rows in loaded:
+        built = {table: rows for table, _, rows in loaded}
+        for table, keys, rows in writes:
             for start in range(0, len(rows), batch_size):
                 uploader.upsert_batch(url, key, table, keys, rows[start : start + batch_size])
+            diff.record_writes(table, len(rows))
             if table not in uploader.REGION_COLUMN_TABLES:
                 remote_count = uploader.table_count(url, key, table)
-                if remote_count < len(rows):
+                if remote_count < len(built[table]):
                     raise RuntimeError(
-                        f"{table}: remote {remote_count:,} < staged {len(rows):,}; rows are missing"
+                        f"{table}: remote {remote_count:,} < staged {len(built[table]):,}; rows are missing"
                     )
-            print(f"upserted {table}: {len(rows):,} rows")
+            print(f"upserted {table}: {len(rows):,} of {len(built[table]):,} rows")
         reconciled: dict[str, int] = {}
         # Links and units first: the refresh must not rebuild Serving from them.
         # Masters wait until after it, because Serving rows cascade from them and
@@ -700,19 +805,38 @@ def apply_run(
         for table, keys in RECONCILED_TABLES[:2]:
             if stale.get(table):
                 reconciled[table] = delete_keys(url, key, table, keys, stale[table])
+                diff.record_writes(table, reconciled[table])
                 print(f"deleted stale {table}: {reconciled[table]:,} rows")
         serving_path = SERVING_OUTPUT if not suffix else SERVING_OUTPUT.with_name(
             f"{SERVING_OUTPUT.stem}{suffix}{SERVING_OUTPUT.suffix}"
         )
         expected_serving = len(uploader.load_rows(serving_path))
-        # The refresh rebuilds every region at once, so its own total covers more
-        # than this scope; the scope is what this run is accountable for.
-        uploader.refresh_serving(url, key)
+
+        def scope_serving() -> int:
+            return sum(
+                uploader.region_count(url, key, "school_apartment_serving", region)
+                for region in regions
+            )
+
+        # Serving is built from the masters alone, so a scope that changed none of
+        # them leaves it as it is. It is still counted below, and refreshed after
+        # all if the count is off (production edited by hand since the last run).
+        masters_changed = any(rows for _, _, rows in writes) or any(stale.values())
+        if masters_changed:
+            # The refresh covers every region at once, so its own total covers more
+            # than this scope; the scope is what this run is accountable for.
+            refresh_serving_changes(url, key)
+        elif scope_serving() != expected_serving:
+            print("no master changed, but serving does not match the build; refreshing it")
+            refresh_serving_changes(url, key)
+        else:
+            print("no master changed in this scope; serving left as it is")
         master_table, master_keys = RECONCILED_TABLES[2]
         if stale.get(master_table):
             # Units still pointing at a stale master make this delete fail on the
             # foreign key, which is the guard against removing a live complex.
             reconciled[master_table] = delete_keys(url, key, master_table, master_keys, stale[master_table])
+            diff.record_writes(master_table, reconciled[master_table])
             print(f"deleted stale {master_table}: {reconciled[master_table]:,} rows")
         # Production holds every promoted region, so verify this run's scope
         # rather than the whole table.
@@ -724,10 +848,7 @@ def apply_run(
                         f"{table}: remote {remote_count:,} for {regions} != staged {len(rows):,}"
                     )
                 print(f"verified {table}: {remote_count:,} rows in scope")
-        remote_serving = sum(
-            uploader.region_count(url, key, "school_apartment_serving", region)
-            for region in regions
-        )
+        remote_serving = scope_serving()
         if remote_serving != expected_serving:
             raise RuntimeError(
                 f"serving rows for {regions} {remote_serving:,} "

@@ -190,7 +190,7 @@
 
 ## ETL 운영
 
-- 정기 실행: `.github/workflows/etl-recurring.yml` 매월 2일 03:15 KST(수동 실행 기본 `rehearse`), 입력 묶음 `etl/recurring_inputs_manifest.json`.
+- 정기 실행: `.github/workflows/etl-recurring.yml` 매월 2일·매주 월요일 03:15 KST 시작, `etl_schedules`가 소스별로 판정(12-09 대표 결정·SQL 47: 아파트·학교 반기 6·12월, 학원 매월, 가정통신문 분기·수동 알림). 바뀐 행만 쓰고 공간 회수는 필요한 표만(SQL 48·`etl/etl_write_diff.py`). 대량 apply 뒤 release 한 번(/apt 캐시 30일, `sql/EXECUTION_GUIDE.md`). 수동 실행 기본 `rehearse`, 입력 묶음 `etl/recurring_inputs_manifest.json`.
   실패하면 GitHub 이슈(라벨 `etl-failure`). 상세 `docs/operations/ETL_SCHEDULING.md`
 - 학원: `etl/run_academy_refresh.py`(NEIS·체육도장 → 새 주소만 VWorld → 마커 → 근접도 → 운영 3테이블 전체 교체), 기관 키는 복합키
   (`교육청코드+지정번호`, `지자체코드+관리번호`)

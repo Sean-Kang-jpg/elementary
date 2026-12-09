@@ -15,7 +15,7 @@ Do not commit the generated ZIP. Bundle v1 remains at `etl-source-snapshots/port
 
 The repository-root workflow `.github/workflows/etl-portability-check.yml` is intentionally manual and read-only. Before its first run, configure repository Actions secrets named `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`. The workflow restores bundle v2, reproduces all seven operational outputs, requires 52/52 backend checks, compares row counts and SHA-256 values with `etl/portable_readonly_baseline.json`, and uploads the comparison report. It does not update database tables or Serving rows.
 
-`etl/run_due_etl.py` reads enabled rows from `etl_schedules`. A daily check only collects source groups whose `next_due_at` is missing or past due:
+`etl/run_due_etl.py` reads enabled rows from `etl_schedules`. Each start only collects source groups whose `next_due_at` is missing or past due:
 
 - `apartment`: latest K-apt weekly attachment
 - `school`: current-year Schoolinfo basic and grade datasets
@@ -23,53 +23,104 @@ The repository-root workflow `.github/workflows/etl-portability-check.yml` is in
 
 The runner creates an untracked runtime manifest, rebuilds and audits all operational outputs, updates Supabase, retries at most three times, and calls staging cleanup after success. Serving rows are refreshed only after all master upserts and validations succeed.
 
-## Daily start, schedule-driven (from 2026-12, 강비서 #52)
+## Per-source cadence (from 2026-12-09, owner decision; SQL 47, 48)
 
-`.github/workflows/etl-recurring.yml` now starts **every day** at 18:15 UTC (03:15 KST) and
-`etl_schedules` alone decides what runs. The cadence of each source is its row's `cadence_unit`;
-the workflow carries no calendar of its own.
+To cut database load each source has its own cadence in `etl_schedules`, and an apply writes
+only what changed. `.github/workflows/etl-recurring.yml` starts at **03:15 KST on the 2nd of each
+month and every Monday**; its first step reads `etl_schedules` once (`run_due_etl.py
+--github-output`) and stops there when nothing is due.
 
-| source (`etl_schedules`) | group | cadence | why |
-|---|---|---|---|
-| `kapt-basic` | apartment | monthly | K-apt posts its attachment irregularly, roughly monthly (files seen 09-22, 09-25, 11-27); owner decision 2026-10-04 |
-| `neis-academy` | academy | monthly | wholesale replacement of three serving tables, geocoding needs the Windows task (1st 21:00 KST) |
-| `schoolinfo-basic`, `schoolinfo-grade-students` | school | annual | 학교알리미 publishes once a year (grade statistics in May) |
-| `hakgudo-polygons` | - | disabled | 학구도 releases are detected by the Windows task and promoted by hand |
-| `molit-apartment-trade` | transaction | disabled (SQL 27) | linkage gate not yet passed |
+| source (`etl_schedules`) | group | cadence | next run (after SQL 47) | why |
+|---|---|---|---|---|
+| `kapt-basic` | apartment | 6 months: June, December | 2027-06-02 | owner decision 2026-12-09; K-apt is a monthly attachment but complexes change slowly |
+| `schoolinfo-basic`, `schoolinfo-grade-students` | school | 6 months: June, December | 2027-06-02 | owner decision; 학교알리미 discloses in April-May, so June takes the new year |
+| `school-notices` | none (by hand) | 3 months: March, June, September, December | reminder 2027-03-01 | owner decision; 가정통신문 for 방과후·맞춤형 times and 하교 예상, extracted and reviewed by hand |
+| `neis-academy` | academy | monthly (unchanged) | 2027-01-02 | see the proposal below |
+| `hakgudo-polygons` | - | disabled | - | 학구도 releases are detected by the Windows task and promoted by hand |
+| `molit-apartment-trade` | transaction | disabled (SQL 27) | - | linkage gate not yet passed |
 
-No collected source changes daily today. NEIS 학사일정 (`SchoolSchedule`) is not collected by
-any recurring job: only `scripts/collect-neis-poc.mjs` reads it, and no table or screen uses it.
-Making it a daily source needs its own table (SQL) and a consumer, a separate decision. Once a
-source has `cadence_unit = 'daily'`, the daily start runs it with no workflow change.
-
-- **Monthly sources wait for the 2nd.** `next_due_after` stores 00:00 KST on the 1st;
-  `run_due_etl.effective_due` holds a monthly source until 03:00 KST on the 2nd, after the Windows
-  task has uploaded the geocode cache, apartment supplement and shuttle register.
-- **Missed or failed days heal themselves.** `next_due_at` moves only when a source succeeds, so a
-  day GitHub skips or delays (2026-12-02's start was 21 hours late) or a failed run is picked up by
-  the next day's start.
-- **Quiet days write nothing.** When nothing is due the run prints the schedule table and exits:
-  no maintenance, no space reclaim, no realm guard (each still follows every apply/refresh).
-- **Failure issue.** A scheduled or `apply` run that fails **or is cancelled** (a job stopped by
-  `timeout-minutes` is "cancelled", which `failure()` alone missed) opens or comments on one
-  `etl-failure` issue titled `(Actions)`. After two failed scheduled days the issue holds further
+- **Calendar-aligned months.** `cadence_unit = 'monthly'` with `cadence_value` N is due on the 1st
+  of the next month whose number is a multiple of N (`run_recurring_etl.next_due_after`): 6 is June
+  and December, 3 is March/June/September/December, 1 every month. A run recovered late in its month
+  does not push the next one later, and sources with one cadence fall due together.
+- **Apartment and school in one pass.** Every scope build rebuilds both masters, whichever group
+  asked. When both are due, `run_due_etl.scope_passes` runs one `apartment+school` build per scope
+  with both sources in its manifest, instead of two full builds.
+- **Monthly-cadence sources wait for the 2nd.** `next_due_after` stores 00:00 KST on the 1st;
+  `run_due_etl.effective_due` holds the source until 03:00 KST on the 2nd, after the Windows task
+  has uploaded the geocode cache, apartment supplement and shuttle register.
+- **Why not daily.** The daily start (2026-12-03 to 12-09) cost one `etl_schedules` read on a quiet
+  day, so it was cheap, but no source changes more often than monthly. The Monday start catches a
+  2nd that GitHub skipped or delayed (12-02's start was 21 hours late; 12-09's 9.5 hours) or that
+  failed: `next_due_at` moves only when a source succeeds. A week's wait for a retry is fine at
+  these cadences; for a faster one, run the workflow by hand.
+- **Changes only.** `run_recurring_etl.apply_run` reads the scope's production rows first and
+  stages and upserts only new or different rows (`etl/etl_write_diff.py`); `run_academy_refresh`
+  does the same for the three academy tables. Stamps (`updated_at`, `source_as_of`, the
+  `kapt_YYYY_MM_DD` source labels) alone are not a change. A failed read falls back to writing the
+  whole table. Serving is refreshed only when a master in the scope changed, and with SQL 48 the
+  refresh itself writes only differing rows.
+- **Space reclaim only when worth it.** Each writer appends rows written per table to
+  `etl/runtime/recurring_writes.jsonl`; `run_due_etl.reclaim_space` rewrites (SQL 42) only a table
+  whose rows written this run reach 20% of its size, and empties staging if anything was staged.
+- **Quiet starts write nothing.** No maintenance, no space reclaim, no realm guard.
+- **Failure issue.** A scheduled or `apply` run that fails **or is cancelled** opens or comments on
+  one `etl-failure` issue titled `(Actions)`. After two failed scheduled runs the issue holds further
   scheduled applies (`Hold automatic writes` step) until someone closes it.
 - **Watchdog.** `.github/workflows/etl-watchdog.yml` (10:00 KST daily, read only) runs
   `etl/check_etl_watch.py`: the recurring workflow is still enabled, it started from its schedule
-  within 50 hours, and no enabled source is overdue past its grace (2 days daily, 3 days otherwise,
-  counted from `effective_due`). Problems go to one `etl-watchdog` issue, closed automatically by the
-  next clean check. GitHub disables a public repository's schedules after 60 days without commits;
-  that disables the watchdog too, so a commit or a manual run is still needed in a quiet season.
+  within 9 days (one missed start), and no source the recurring run executes is overdue more than
+  8 days past `effective_due` (a missed 2nd plus the Monday catch-up; 2 days for a daily source).
+  Problems go to one `etl-watchdog` issue, closed by the next clean check. A due `school-notices`
+  is a reminder, not a problem: one `etl-reminder` issue, closed when
+  `load_school_afterschool.py` or `load_school_day_estimates.py --apply` moves its due date
+  (`run_recurring_etl.mark_source_refreshed`). GitHub disables a public repository's schedules after
+  60 days without commits; that disables the watchdog too.
+- **After a large apply, deploy `release` once.** `/apt/*` pages are edge-cached for 30 days
+  (`api/detail.js`, PR #27). See `sql/EXECUTION_GUIDE.md`, "대량 apply 뒤 release 배포".
 - **A school-only run prepares K-apt and the supplement.** Every scope build rebuilds the apartment
   master, so `run_due_etl.ensure_kapt()` fetches K-apt when the apartment group is not due and the
-  apartment supplement is restored for any scope build. Before this a school-only run on a runner
-  failed on the 2025 fallback path (rehearsal 47096389982), and an apply without the supplement would
-  have deleted its 851 complexes as stale.
+  apartment supplement is restored for any scope build (rehearsal 47096389982).
 - **Rehearsal shows stale rows.** A rehearsal passes `--check-stale` to `run_recurring_etl.py`, which
-  reads production and reports what an apply would delete as stale (the 2026-11-02 failure:
-  `apartment_complex_master: remote 21,738 != staged 20,683`, rows K-apt had regrouped under new
-  ids; `apply_run` deletes them since `82a80be`). It writes `runtime/recurring_stale_<scope>_<date>.json`
-  and fails on the same 10% cap as the apply. A read timeout is recorded, not fatal.
+  reads production and reports what an apply would delete as stale, and fails on the same 10% cap.
+
+### Write volume, before and after
+
+2026-12-02's scheduled apply (apartment + academy due; 17 scopes, with retries):
+
+| | rows written |
+|---|---|
+| staged then purged (`etl_staging_rows`) | 407,000 x 2 |
+| upserted masters and links (6 tables) | 361,000 |
+| serving rebuilt in full, 14 times | about 690,000 deleted + 690,000 inserted |
+| academy tables upserted (3 tables) | 203,000 |
+| space reclaim, all 11 tables rewritten | 154.7 MB returned |
+
+Real changes were a small share: academy serving moved +1,818/-231 rows in 2026-11, and K-apt
+regrouping touched hundreds to about a thousand complexes. With changes-only writes a month's
+academy run writes a few thousand rows instead of 203,000, a semiannual apartment+school run
+writes the changed complexes and links instead of 360,000 rows, and serving writes the rows that
+moved instead of about 1.4 million. Apartment and school runs drop from 12 + 1 a year to 2
+(together). Measure it on the first runs: each log prints `n of m rows new or changed` per table,
+and `space reclaim not needed for …` for the tables it left alone.
+
+### Other sources: current cadence and proposal (not changed)
+
+- **Academy (`neis-academy`), monthly.** The heaviest writer (three tables replaced, 78k + 78k + 47k
+  rows). New and closed academies do change monthly (2026-11: +1,818/-231 addresses), and parents
+  look for them. Proposal: keep monthly now that only changes are written; if the database is
+  still tight, quarterly (March/June/September/December, `cadence_value` 3) would cut it by two
+  thirds, at the cost of openings and closings showing up to three months late. The Windows task
+  (geocoding, 1st 21:00) stays monthly either way so its cache does not fall behind.
+- **Apartment transactions (`molit-apartment-trade`), disabled.** Not run (SQL 27 linkage gate).
+  Monthly is the natural cadence when enabled (MOLIT publishes deals monthly); with the 500 MB plan
+  limit it should start only after SQL 34 and a plan decision, as before.
+- **Care data (`collect_care_data.py --apply`, Windows task, monthly).** 학교알리미 care disclosure
+  is published once a year (May), and the 다함께돌봄 center list changes slowly. Proposal: run it
+  semiannually with the school sources (June, December), or at least skip the write when nothing
+  changed. Not changed here: it runs on the Windows machine, outside `etl_schedules`.
+- **학구도 (`hakgudo-polygons`), disabled.** Released March and September; promoted by hand. The
+  June and December apartment runs apply a promoted release (a force run can apply it sooner).
 
 ## GitHub Actions (monthly, 2026-10 to 2026-11)
 

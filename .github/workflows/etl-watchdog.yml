@@ -3,13 +3,17 @@ name: ETL Watchdog
 # Read-only check, once a day, that the Recurring ETL still runs and every
 # etl_schedules source is fresh (elementary-v2/etl/check_etl_watch.py). The
 # recurring workflow reports its own failures; this catches what it cannot:
-# a schedule GitHub skipped or disabled, or a source that stays overdue.
+# a schedule GitHub skipped or disabled (no start in 9 days: it starts on the 2nd
+# and every Monday), or a source still overdue a week and a day after it became due.
 # Problems go to one open issue labelled etl-watchdog, which closes itself
-# on the first clean check afterwards.
+# on the first clean check afterwards. A source refreshed by hand (quarterly school
+# notices) that is due goes to one etl-reminder issue instead, opened once and
+# closed when the source is refreshed.
 
 on:
   schedule:
-    # 01:00 UTC = 10:00 KST, about seven hours after the recurring start.
+    # 01:00 UTC = 10:00 KST, about seven hours after a recurring start. Daily: it
+    # only reads, and a delayed start is reported a day sooner than weekly would.
     - cron: "0 1 * * *"
   workflow_dispatch:
 
@@ -49,6 +53,20 @@ jobs:
         run: |
           gh label create etl-watchdog --repo "$GITHUB_REPOSITORY" --color D93F0B \
             --description "정기 ETL 감시" 2>/dev/null || true
+          gh label create etl-reminder --repo "$GITHUB_REPOSITORY" --color FBCA04 \
+            --description "수동 갱신 차례" 2>/dev/null || true
+          reminder=$(gh issue list --repo "$GITHUB_REPOSITORY" --label etl-reminder --state open \
+            --json number --jq '.[0].number')
+          reminders=$(jq '.reminders // [] | length' etl/runtime/etl_watch.json)
+          if [ "$reminders" -gt 0 ] && [ -z "$reminder" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --label etl-reminder \
+              --title "수동 갱신 차례: 학교 가정통신문 $(date -u +%Y-%m-%d)" \
+              --body "$(jq -r '.reminders[] | "- " + .' etl/runtime/etl_watch.json)
+
+          감시 실행: $RUN_URL"
+          elif [ "$reminders" -eq 0 ] && [ -n "$reminder" ]; then
+            gh issue close "$reminder" --repo "$GITHUB_REPOSITORY" --comment "갱신이 기록되어 닫습니다. $RUN_URL"
+          fi
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label etl-watchdog --state open \
             --json number --jq '.[0].number')
           count=$(jq '.problems | length' etl/runtime/etl_watch.json)

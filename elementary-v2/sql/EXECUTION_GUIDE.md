@@ -615,3 +615,66 @@ miss scans all of serving (~49k rows, ~2,100 blocks). `46` adds a btree on
    If `f`, `drop index concurrently` it and run again.
 3. The `EXPLAIN (ANALYZE, BUFFERS)` in the file's header uses the new index.
 4. Rollback: `drop index concurrently if exists school_apartment_serving_name_lookup_idx;`
+
+## 47: per-source ETL cadence (2026-12-09) — 운영 미적용, 승인 대기
+
+대표 결정(12-09)으로 DB 부하를 줄이려 소스별 갱신 주기를 나눈다. `etl_schedules` 값만 바꾼다.
+
+| 소스 | 전 | 후 | 다음 실행 |
+|---|---|---|---|
+| `kapt-basic` (아파트) | 매월 | 6개월(6·12월) | 2027-06-02 03:15 KST |
+| `schoolinfo-basic`, `schoolinfo-grade-students` (학교·학급) | 매년(365일) | 6개월(6·12월) | 2027-06-02 03:15 KST |
+| `school-notices` (학교 가정통신문, 새 행) | 없음 | 3개월(3·6·9·12월), 손으로 갱신 | 2027-03-01 알림 |
+| `neis-academy` (학원) | 매월 | 그대로 | 2027-01-02 03:15 KST |
+
+`monthly` + `cadence_value` N은 달력에 맞춘다(`run_recurring_etl.next_due_after`). 코드(같은 PR) 병합 뒤
+적용한다. 앞서 적용해도 6월 1일 기한은 같지만 그다음 기한이 달력에 맞지 않는다.
+
+1. 적용 전 값을 남긴다: `SELECT schedule_id, cadence_unit, cadence_value, max_age_hours, next_due_at, owner_note FROM etl_schedules;`
+2. SQL 편집기에서 `47` 실행(다시 실행해도 같다).
+3. 파일 끝 '확인' 질의로 값을 본다. 다음 Actions 실행 로그의 `etl_schedules (enabled):` 표에도 `monthlyx6`이 보인다.
+4. 되돌리기: 파일 끝 '되돌리기' 블록에 1번 값을 넣어 실행.
+
+`school-notices`는 정기 ETL이 돌리지 않는다. 감시 워크플로가 기한이 지나면 `etl-reminder` 이슈를 한 번 열고,
+`load_school_afterschool.py`·`load_school_day_estimates.py --apply`가 기한을 다음 분기로 옮기면 닫는다.
+
+## 48: serving refresh writes only changed rows (2026-12-09) — 운영 미적용, 승인 대기
+
+`refresh_school_apartment_serving()`은 표 전체(약 4.9만 행)를 지우고 다시 넣었다. 정기 apply는 범위마다 불러
+2026-12-02 실행에서 14번, 약 69만 행을 다시 썼다. `48`은 같은 결과를 임시 표에 만든 뒤 없어진 행만 지우고,
+새 행은 넣고, 값이 다른 행만 고친다. `refresh_school_apartment_serving_changes()`가 (inserted, updated, deleted,
+total)을 돌려주고, 옛 이름은 그것을 불러 total을 돌려준다. 코드는 새 함수가 없으면 옛 전체 재작성으로 돌아가므로
+순서는 상관없다.
+
+1. 로컬 검사(맨 Postgres 17, 운영 아님):
+   `psql -v ON_ERROR_STOP=1 -f sql/tests/supabase_stub_serving.sql -f sql/08_create_school_apartment_serving.sql -f sql/44_serving_one_key_per_complex.sql -f sql/tests/48_keep_44_reference.sql -f sql/48_serving_refresh_changes_only.sql -f sql/tests/48_serving_refresh_test.sql`
+   → `SQL 48 serving refresh: all checks passed` (2026-12-09 통과: 44의 전체 재작성과 같은 행, 안 바뀐 행은 updated_at도 그대로)
+2. SQL 편집기에서 `48` 실행.
+3. `SELECT * FROM refresh_school_apartment_serving_changes();` → 적용 직후라 (0, 0, 0, 약 4.9만) 기대.
+   0이 아니면 마스터와 serving이 이미 달랐던 것이니 그 행을 본다(값은 44로 다시 만든 것과 같다).
+4. 되돌리기: SQL 44 다시 실행, `DROP FUNCTION IF EXISTS refresh_school_apartment_serving_changes();`
+
+## ETL 쓰기량 규칙 (2026-12-09)
+
+- **바뀐 행만 쓴다.** 정기 apply(`run_recurring_etl.apply_run`)와 학원 갱신(`run_academy_refresh.apply_build`)은
+  쓰기 전에 운영 행을 읽어 새 행·값이 다른 행만 staging·upsert한다(`etl/etl_write_diff.py`). `updated_at`,
+  `source_as_of`와 K-apt 날짜 표기(`kapt_YYYY_MM_DD`)만 다른 행은 다시 쓰지 않으므로 이 칸들은 '마지막으로 바뀐 때'다.
+  운영을 읽지 못하면(시간 초과) 그 표는 예전처럼 전부 쓴다.
+- **serving은 마스터가 바뀐 범위에서만 다시 만든다.** 안 바뀐 범위는 행 수만 확인하고, 어긋나면 그때 다시 만든다.
+- **공간 회수(SQL 42)는 필요할 때만.** 실행마다 표별로 쓴 행 수를 `etl/runtime/recurring_writes.jsonl`에 적고,
+  그 실행에서 쓴 행이 표 크기의 20% 이상인 표만 CLUSTER한다(staging은 쓴 것이 있으면 TRUNCATE).
+  12-02 실행은 11개 표를 모두 다시 써 154.7 MB를 돌려받았다. 작은 변화는 autovacuum이 자리를 재사용한다.
+
+## 대량 apply 뒤 release 배포 (2026-12-09)
+
+`api/detail.js`는 완전한 `/apt/*` 페이지를 엣지에 **30일** 캐시한다(`s-maxage=30일, stale-while-revalidate=7일`,
+PR #27). 아파트·학교 반기 갱신(6·12월)이나 손으로 돌린 대량 apply로 serving이 바뀌면, 캐시된 아파트 페이지는
+최대 30일(+7일) 동안 옛 배정·세대수를 보여 준다. 그래서:
+
+1. apply가 끝나고 운영 수치(serving 행 수, `stale_rows_deleted` 확인)를 본 뒤,
+2. 대표 승인을 받아 `release`에 한 번 배포한다(같은 커밋 재배포도 된다). Vercel 배포는 엣지 캐시를 새로 시작한다.
+3. 배포 뒤 바뀐 단지 한두 곳의 `/apt/<key>`를 열어 새 값인지 본다.
+
+학원만 바뀐 월간 실행은 배포하지 않는다. `/apt`의 '주변 학원·교습소·체육시설' 수도 최대 30일 늦게 바뀌지만,
+캐시 30일이 바로 그 월간 주기에 맞춘 값이고 수십 곳 안팎의 변화라 배정·단지 정보만큼 중요하지 않다.
+학교·허브 페이지 캐시는 하루라 따로 배포하지 않아도 된다.
