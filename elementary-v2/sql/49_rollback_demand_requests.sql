@@ -14,13 +14,21 @@ END;
 $$;
 
 DROP FUNCTION IF EXISTS purge_demand_requests();
+DROP FUNCTION IF EXISTS demand_take_alerts(INTEGER);
+DROP FUNCTION IF EXISTS demand_admin_mark_alerts_seen();
+DROP FUNCTION IF EXISTS demand_admin_alerts();
 DROP FUNCTION IF EXISTS demand_admin_report(TEXT, INTEGER);
 DROP FUNCTION IF EXISTS demand_k(BIGINT);
 DROP FUNCTION IF EXISTS my_demand_requests(TEXT);
 DROP FUNCTION IF EXISTS withdraw_demand_request(UUID[]);
 DROP FUNCTION IF EXISTS submit_demand_request(JSONB);
+DROP FUNCTION IF EXISTS search_demand_providers(TEXT, TEXT);
 DROP FUNCTION IF EXISTS demand_parse_time(TEXT);
+DROP FUNCTION IF EXISTS demand_distance_m(DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION);
+DROP FUNCTION IF EXISTS demand_provider_in_scope(TEXT, TEXT);
 
+DROP TABLE IF EXISTS demand_threshold_hits;
+DROP TABLE IF EXISTS demand_alerts;
 DROP TABLE IF EXISTS demand_request_slots;
 DROP TABLE IF EXISTS demand_requests;
 DROP TABLE IF EXISTS demand_pilot_schools;

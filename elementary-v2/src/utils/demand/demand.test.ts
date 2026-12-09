@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { ACADEMY_CATEGORIES } from '../academyCategories.ts'
 import { buildDemandRequest, DEMAND_SUBJECTS, END_TIMES, gradeFromEntryYear, snapRange, START_TIMES, type DemandDraft } from './options.ts'
-import { DEMAND_PILOT_SCHOOLS, demandOpenFor } from './pilot.ts'
-import { cellGrid, reportCsv, type DemandReport } from './report.ts'
+import { DEMAND_PILOT_SCHOOLS, DEMAND_PROVIDER_DISTRICTS, demandOpenFor } from './pilot.ts'
+import { cellGrid, distanceRange, reportCsv, type DemandReport } from './report.ts'
 
 const sql = readFileSync(new URL('../../../sql/49_create_demand_requests.sql', import.meta.url), 'utf8')
 
@@ -90,8 +90,9 @@ const report: DemandReport = {
     breakdown: [{ dim: 'subject', value: 'english', count: 3 }, { dim: 'grade', value: '0', count: null }],
   },
   schools: [{ school_id: 'B000003979', school_name: '용인심곡초등학교', region: 'seongbok', count: null }],
-  providers: [{ provider_key: 'neis:J10-1', provider_name: '상현, "파머스"', count: 3, schools: ['용인심곡초등학교'],
-    cells: [{ weekday: 1, hour: 14, count: 3 }], breakdown: [{ dim: 'transport_need', value: 'shuttle', count: 3 }] }],
+  providers: [{ provider_key: 'neis:J10-1', provider_name: '상현, "파머스"', count: 3, distance_min_m: 400, distance_max_m: 5200, schools: ['용인심곡초등학교'],
+    cells: [{ weekday: 1, hour: 14, count: 3 }],
+    breakdown: [{ dim: 'transport_need', value: 'shuttle', count: 3 }, { dim: 'distance', value: 'over_3km', count: null }] }],
 }
 
 test('the grid fills empty cells with 0 and keeps hidden cells hidden', () => {
@@ -110,6 +111,31 @@ test('CSV writes hidden cells as text, never as a number, and escapes names', ()
   assert.match(csv, /학교,용인심곡초등학교,전체,,3명 미만/)
   assert.match(csv, /학원,"상현, ""파머스""",오가는 방법,셔틀이 필요해요,3/)
   assert.match(csv, /3명 미만이라 숨긴 학원,,2/)
+  assert.match(csv, /학원,"상현, ""파머스""",전체,용인심곡초등학교 \/ 학교에서 0\.4~5\.2km,3/)
+  assert.match(csv, /학교에서 거리,3km 넘음,3명 미만/)
+  assert.equal(distanceRange(null, null), '')
+  assert.equal(distanceRange(1200, 1230), '학교에서 1.2km')
+})
+
+test('provider scope (no distance limit) matches SQL 49 demand_provider_in_scope', () => {
+  const fn = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION demand_provider_in_scope'), sql.indexOf('-- 두 좌표의 직선거리'))
+  const list = fn.match(/p_district IN \(([^)]*)\)/)?.[1] ?? ''
+  assert.deepEqual([...list.matchAll(/'([^']+)'/g)].map((match) => match[1]), [...DEMAND_PROVIDER_DISTRICTS])
+  assert.doesNotMatch(sql, /provider_not_near|<= 3000/)
+})
+
+test('searched academies reuse nearby rows and format distance', async () => {
+  const { searchedCandidates, distanceLabel } = await import('./candidates.ts')
+  const nearby = [{ key: 'neis:1', name: '가영어', type: '학원', distance: 120, subjects: ['english' as const], saved: true }]
+  const rows = searchedCandidates([
+    { provider_key: 'neis:1', name: '가영어', provider_type: '학원', district: '용인시', distance_m: 120, subjects: ['english'] },
+    { provider_key: 'dojo:9', name: '먼태권도', provider_type: '체육도장', district: '수원시', distance_m: 5230, subjects: null },
+  ], nearby)
+  assert.equal(rows[0], nearby[0])
+  assert.deepEqual(rows[1], { key: 'dojo:9', name: '먼태권도', type: '체육도장', distance: 5230, subjects: [], saved: false, district: '수원시' })
+  assert.equal(distanceLabel(120), '120m')
+  assert.equal(distanceLabel(5230), '5.2km')
+  assert.equal(distanceLabel(Number.POSITIVE_INFINITY), '')
 })
 
 test('candidates keep keyed academies, saved ones first, and drop secondary-only ones', async () => {

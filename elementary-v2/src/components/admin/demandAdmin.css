@@ -20,3 +20,9 @@
 .demand-admin__schools { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .demand-admin__schools li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #eef1f3; }
 .demand-admin__schools small { color: #6b7983; }
+.demand-admin__alerts { margin-bottom: 12px; }
+.demand-admin__alert-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.demand-admin__alert-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; background: #f4f6f8; }
+.demand-admin__alert-list li[data-seen='false'] { background: #fff4dc; font-weight: 700; }
+.demand-admin__alert-list li[data-kind='threshold'] { border-left: 3px solid #176347; }
+.demand-admin__alert-list small { flex: none; color: #6b7983; font-weight: 400; }

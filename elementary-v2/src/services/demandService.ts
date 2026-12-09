@@ -63,6 +63,24 @@ export const mySentDemands = async (schoolId: string): Promise<SentDemand[]> => 
   return (data ?? []) as SentDemand[]
 }
 
+export interface ProviderSearchRow {
+  provider_key: string
+  name: string
+  provider_type: string | null
+  district: string | null
+  distance_m: number | null
+  subjects: unknown
+}
+
+/** 학원 이름으로 찾기(수원·용인 공개 학원 자료, 최대 20곳). 로그인 없이 부른다. 실패하면 빈 목록. */
+export const searchDemandProviders = async (query: string, schoolId: string): Promise<ProviderSearchRow[]> => {
+  const text = query.trim()
+  if (text.length < 2) return []
+  const { data, error } = await supabase.rpc('search_demand_providers', { p_query: text.slice(0, 30), p_school_id: schoolId })
+  if (error) return []
+  return (data ?? []) as ProviderSearchRow[]
+}
+
 export const withdrawDemandRequests = async (requestIds: string[]): Promise<number> => {
   const { data, error } = await supabase.rpc('withdraw_demand_request', { p_request_ids: requestIds })
   if (error) throw toError(error)
@@ -73,4 +91,27 @@ export const demandAdminReport = async (region: DemandRegion | 'all', days: numb
   const { data, error } = await supabase.rpc('demand_admin_report', { p_region: region, p_days: days })
   if (error) throw toError(error)
   return data as DemandReport
+}
+
+export interface DemandAlert {
+  alert_id: number
+  kind: 'new' | 'threshold'
+  region: DemandRegion
+  providers: number | null
+  provider_name: string | null
+  created_at: string
+  seen: boolean
+}
+
+/** 운영자 알림(새 희망 시간, 학원이 처음 3명에 닿음). 최근 100건과 안 본 수. */
+export const demandAdminAlerts = async (): Promise<{ unseen: number; alerts: DemandAlert[] }> => {
+  const { data, error } = await supabase.rpc('demand_admin_alerts')
+  if (error) throw toError(error)
+  return data as { unseen: number; alerts: DemandAlert[] }
+}
+
+export const markDemandAlertsSeen = async (): Promise<number> => {
+  const { data, error } = await supabase.rpc('demand_admin_mark_alerts_seen')
+  if (error) throw toError(error)
+  return Number(data ?? 0)
 }

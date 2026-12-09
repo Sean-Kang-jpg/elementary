@@ -24,3 +24,9 @@ export const DEMAND_PILOT_SCHOOLS: Readonly<Record<string, DemandRegion>> = {
 
 export const demandOpenFor = (schoolId: string | null | undefined): boolean =>
   Boolean(schoolId && Object.prototype.hasOwnProperty.call(DEMAND_PILOT_SCHOOLS, schoolId))
+
+/**
+ * 희망 시간을 받는 학원 자료의 범위(SQL 49 demand_provider_in_scope). 거리 제한은 없고(셔틀, 2026-12-09 대표님),
+ * 이름 찾기와 서버 검사 모두 이 시·군의 공개 학원 자료만 본다. 시범 학교가 있는 두 시다.
+ */
+export const DEMAND_PROVIDER_DISTRICTS: ReadonlyArray<string> = ['수원시', '용인시']

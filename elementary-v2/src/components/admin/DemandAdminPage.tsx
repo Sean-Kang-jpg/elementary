@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import { isEtlAdmin } from '../../services/monitoringService'
-import { DemandError, demandAdminReport } from '../../services/demandService'
+import { DemandError, demandAdminAlerts, demandAdminReport, markDemandAlertsSeen, type DemandAlert } from '../../services/demandService'
 import { DEMAND_REGION_LABELS, type DemandRegion } from '../../utils/demand/pilot'
 import {
-  cellGrid, countText, dayName, DEMAND_HOURS, dimLabel, HIDDEN, regionLabel, reportCsv, valueLabel,
+  alertText, cellGrid, countText, dayName, DEMAND_HOURS, dimLabel, distanceRange, HIDDEN, regionLabel, reportCsv, valueLabel,
   type DemandBreakdown, type DemandCell, type DemandReport,
 } from '../../utils/demand/report'
 import AdminTabs from './AdminTabs'
@@ -29,12 +29,14 @@ export default function DemandAdminPage() {
   const [days, setDays] = useState(30)
   const [report, setReport] = useState<DemandReport | null>(null)
   const [error, setError] = useState('')
+  const [alerts, setAlerts] = useState<{ unseen: number; alerts: DemandAlert[] } | null>(null)
 
   const load = useCallback(async (nextRegion: DemandRegion | 'all', nextDays: number) => {
     setError('')
     try {
       if (!(await isEtlAdmin())) { setAccess('forbidden'); return }
       setReport(await demandAdminReport(nextRegion, nextDays))
+      setAlerts(await demandAdminAlerts().catch(() => null))
       setAccess('ready')
     } catch (loadError) {
       setReport(null)
@@ -58,6 +60,10 @@ export default function DemandAdminPage() {
     })
     return () => listener.subscription.unsubscribe()
   }, [load])
+
+  useEffect(() => {
+    document.title = alerts?.unseen ? `(${alerts.unseen}) 희망 시간 집계 | 어디초` : '희망 시간 집계 | 어디초'
+  }, [alerts])
 
   const pick = (nextRegion: DemandRegion | 'all', nextDays: number) => {
     setRegion(nextRegion)
@@ -94,8 +100,19 @@ export default function DemandAdminPage() {
       </header>
       <p className="partner-admin__help">부모가 우리집 일정의 빈 시간이나 학교 주변 기관 목록에서 보낸 희망 시간입니다. 수는 서로 다른 익명 계정(브라우저) 수이며
         사람 수와 같지 않습니다. 개인을 짐작하지 못하게 <strong>3명 미만 칸은 서버가 숫자를 보내지 않고 ‘{HIDDEN}’</strong>으로 보입니다. 학원별 카드는 3명 이상인 학원만
-        나오고, 나머지는 권역 합계에만 들어갑니다. 하루에 학원 7곳 이상을 고른 계정은 집계에서 뺍니다. 학원 직접 연락이 보류 중이라 학원에 보내는 화면은 없습니다.</p>
+        나오고, 나머지는 권역 합계에만 들어갑니다. 하루에 학원 7곳 이상을 고른 계정은 집계에서 뺍니다. 학원은 학교에서 멀어도 받으며(셔틀) ‘학교에서 거리’ 구간으로 나눠 봅니다. 학원 직접 연락이 보류 중이라 학원에 보내는 화면은 없습니다.</p>
       {error && <p className="social-admin__error" role="alert">{error}</p>}
+
+      {alerts && <section className="partner-admin__card demand-admin__alerts" data-testid="demand-admin-alerts" aria-label="알림">
+        <div className="partner-admin__card-head">
+          <h2>알림 {alerts.unseen > 0 && <span className="partner-admin__status">새 {alerts.unseen}</span>}</h2>
+          <button type="button" disabled={!alerts.unseen} onClick={() => void markDemandAlertsSeen().then(() => demandAdminAlerts()).then(setAlerts).catch(() => undefined)}>모두 확인</button>
+        </div>
+        <p className="partner-admin__help">새 희망 시간이 들어올 때(권역·학원 수만)와 한 학원이 처음 익명 계정 3명에 닿을 때 남습니다. 이 화면을 열거나 새로고침할 때 갱신됩니다.</p>
+        {!alerts.alerts.length && <p className="partner-admin__help">아직 알림이 없습니다.</p>}
+        <ul className="demand-admin__alert-list">{alerts.alerts.slice(0, 20).map((alert) => <li key={alert.alert_id} data-kind={alert.kind} data-seen={alert.seen}>
+          <span>{alertText(alert)}</span><small>{new Date(alert.created_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></li>)}</ul>
+      </section>}
 
       <div className="partner-admin__filters" role="group" aria-label="권역">
         {REGIONS.map((item) => <button key={item} type="button" aria-pressed={region === item} onClick={() => pick(item, days)}>{item === 'all' ? '두 권역 전체' : DEMAND_REGION_LABELS[item]}</button>)}
@@ -124,7 +141,7 @@ export default function DemandAdminPage() {
         <div className="partner-admin__list">
           {report.providers.map((provider) => <section key={provider.provider_key} className="partner-admin__card" data-testid="demand-admin-provider">
             <div className="partner-admin__card-head">
-              <div><h2>{provider.provider_name}</h2><small>{provider.provider_key} · {(provider.schools ?? []).join(' · ')}</small></div>
+              <div><h2>{provider.provider_name}</h2><small>{[provider.provider_key, (provider.schools ?? []).join(' · '), distanceRange(provider.distance_min_m, provider.distance_max_m)].filter(Boolean).join(' · ')}</small></div>
               <span className="partner-admin__status is-published">{provider.count}명</span>
             </div>
             <Grid cells={provider.cells} />

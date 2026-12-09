@@ -659,7 +659,9 @@ total)을 돌려주고, 옛 이름은 그것을 불러 total을 돌려준다. �
 부모가 학원 1~3곳 × 과목 × 요일·시간 × 학년·오가는 방법·시작 시기를 버튼으로만 골라 보낸다(자유 입력 칸 없음).
 `demand_pilot_schools`(시범 8곳, 화면 `src/utils/demand/pilot.ts`와 단위 검사로 맞춤), `demand_requests`·`demand_request_slots`
 (RLS만, 정책 없음 — 브라우저 직접 접근 불가), 함수 `submit_demand_request`·`withdraw_demand_request`·`my_demand_requests`
-(authenticated = 익명 로그인), `demand_admin_report`(is_etl_admin, 3명 미만 칸은 NULL), `purge_demand_requests`(service_role)와
+(authenticated = 익명 로그인), `search_demand_providers`(anon, 수원·용인 공개 학원 이름 찾기), `demand_admin_report`(is_etl_admin,
+3명 미만 칸은 NULL), 운영자 알림 `demand_alerts`·`demand_threshold_hits`와 `demand_admin_alerts`·`demand_admin_mark_alerts_seen`
+(is_etl_admin)·`demand_take_alerts`(service_role, 바깥 발송기용), `purge_demand_requests`(service_role)와
 pg_cron `demand-request-retention`(매월, 마지막 갱신 1년·취소 30일 뒤 삭제 — 처리방침 9항). SQL 33·45에 의존하지 않는다.
 선행: 12(is_etl_admin), 14(academy_address_serving), 36(pg_cron·익명 로그인·Turnstile).
 
@@ -669,6 +671,8 @@ pg_cron `demand-request-retention`(매월, 마지막 갱신 1년·취소 30일 �
 2. **처리방침 시행일**(`src/content/privacy.json` `effectiveDate`)을 배포일로 채운다 — 비워 두어 public-smoke가 막는다.
 3. SQL 편집기에서 `49` 실행. `SELECT school_id, region FROM demand_pilot_schools;` → 8행(학교가 school_master에 없으면 빠진다).
    `select jobname, schedule from cron.job where jobname = 'demand-request-retention';` → 1행.
+   `select count(*) from search_demand_providers('수학', 'B000003979');` → 1~20(수원·용인 학원 이름 찾기).
+   학원 거리는 제한하지 않는다(셔틀, 12-09) — 받는 범위는 `demand_provider_in_scope`(수원시·용인시).
 4. 그 뒤 release 배포(화면은 함수가 없으면 '아직 준비 중인 기능이에요'로 실패하므로 순서는 SQL 먼저).
 5. 운영 확인: 시범 학교(예: 심곡초)의 우리집 일정 빈 시간 → '학원에 희망 시간 알리기'로 한 건 보내고 /admin/demand에서
    권역 합계가 '3명 미만'으로 보이는지, 취소하면 목록에서 사라지는지 본다. 시험 행은 취소해 둔다(30일 뒤 삭제).

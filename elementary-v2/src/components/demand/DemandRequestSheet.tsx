@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getAcademiesNearSchool } from '../../services/dataService'
-import { DemandError, mySentDemands, submitDemandRequest, withdrawDemandRequests, type SentDemand } from '../../services/demandService'
+import { DemandError, mySentDemands, searchDemandProviders, submitDemandRequest, withdrawDemandRequests, type SentDemand } from '../../services/demandService'
 import type { AcademyCategoryKey } from '../../utils/academyCategories'
 import { trackDemandRequestFailure, trackDemandRequestOpen, trackDemandRequestSubmit, trackDemandRequestWithdraw, type DemandOpenFrom } from '../../utils/analytics'
-import { candidatesFor, demandCandidates, type DemandCandidate } from '../../utils/demand/candidates'
+import { candidatesFor, demandCandidates, distanceLabel, searchedCandidates, type DemandCandidate } from '../../utils/demand/candidates'
 import {
   buildDemandRequest, DEMAND_GRADES, DEMAND_MAX_PROVIDERS, DEMAND_SUBJECTS, DRAFT_PROBLEM_TEXT, END_TIMES, gradeFromEntryYear,
   snapRange, START_TIMES, START_WHENS, TRANSPORT_NEEDS, type StartWhen, type TransportNeed,
@@ -58,6 +58,9 @@ export default function DemandRequestSheet({ school, entryYear, from, providerKe
   const [transport, setTransport] = useState<TransportNeed | null>(null)
   const [startWhen, setStartWhen] = useState<StartWhen | null>(null)
   const [limit, setLimit] = useState(SHOWN)
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<DemandCandidate[] | null>(null)
+  const [found, setFound] = useState<DemandCandidate[]>([])
   const opened = useRef(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -85,9 +88,24 @@ export default function DemandRequestSheet({ school, entryYear, from, providerKe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const shown = useMemo(() => candidatesFor(candidates ?? [], subject, providers), [candidates, subject, providers])
+  // 이름 찾기: 2글자부터, 입력이 멈추고 0.3초 뒤. 검색어는 저장하지 않는다(찾기에만 쓴다)
+  useEffect(() => {
+    const text = query.trim()
+    if (text.length < 2) { setResults(null); return }
+    let active = true
+    const timer = window.setTimeout(() => {
+      void searchDemandProviders(text, school.id).then((rows) => { if (active) setResults(searchedCandidates(rows, candidates ?? [])) })
+    }, 300)
+    return () => { active = false; window.clearTimeout(timer) }
+  }, [query, school.id, candidates])
+
+  const shown = useMemo(() => {
+    const nearby = candidatesFor(candidates ?? [], subject, providers)
+    // 이름 찾기로 고른 주변 밖 학원은 목록 맨 앞에 남긴다
+    return [...found.filter((row) => providers.includes(row.key) && !nearby.some((item) => item.key === row.key)), ...nearby]
+  }, [candidates, subject, providers, found])
   const visible = shown.slice(0, limit)
-  const nameOf = (key: string) => candidates?.find((row) => row.key === key)?.name ?? key
+  const nameOf = (key: string) => candidates?.find((row) => row.key === key)?.name ?? found.find((row) => row.key === key)?.name ?? key
 
   const toggleProvider = (key: string) => {
     setError('')
@@ -162,9 +180,19 @@ export default function DemandRequestSheet({ school, entryYear, from, providerKe
         <div className="demand-providers">{visible.map((row) => <button type="button" key={row.key} aria-pressed={providers.includes(row.key)}
           disabled={!providers.includes(row.key) && providers.length >= DEMAND_MAX_PROVIDERS} onClick={() => toggleProvider(row.key)}>
           <strong>{row.name}</strong>
-          <span>{[row.saved ? '관심 학원' : '', row.type, Number.isFinite(row.distance) ? `${Math.round(row.distance).toLocaleString()}m` : ''].filter(Boolean).join(' · ')}</span>
+          <span>{[row.saved ? '관심 학원' : '', row.district ?? '', row.type, distanceLabel(row.distance)].filter(Boolean).join(' · ')}</span>
         </button>)}</div>
         {shown.length > limit && <button type="button" className="demand-more" onClick={() => setLimit(limit + SHOWN)}>더 보기 ({Math.min(SHOWN, shown.length - limit)}곳 · 남은 {shown.length - limit}곳)</button>}
+        <label className="demand-search">다른 학원 이름으로 찾기 <small>· 멀어도 돼요(셔틀) · 수원·용인</small>
+          <input type="search" value={query} maxLength={30} placeholder="예: 태권도, 수학" autoComplete="off" enterKeyHint="search"
+            data-testid="demand-search" onChange={(event) => setQuery(event.target.value)} /></label>
+        {results !== null && !results.length && <p className="demand-muted">이 이름의 학원을 찾지 못했어요.</p>}
+        {results !== null && results.length > 0 && <div className="demand-providers" data-testid="demand-search-results">{results.map((row) => <button type="button" key={row.key}
+          aria-pressed={providers.includes(row.key)} disabled={!providers.includes(row.key) && providers.length >= DEMAND_MAX_PROVIDERS}
+          onClick={() => { setFound((list) => list.some((item) => item.key === row.key) ? list : [...list, row]); toggleProvider(row.key) }}>
+          <strong>{row.name}</strong>
+          <span>{[row.district ?? '', row.type, distanceLabel(row.distance)].filter(Boolean).join(' · ')}</span>
+        </button>)}</div>}
       </fieldset>
 
       <fieldset><legend>요일</legend><div className="gap-choices">{DAYS.map((day, index) => <button type="button" key={day}

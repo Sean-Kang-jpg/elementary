@@ -9,6 +9,9 @@
 --   demand_request_slots   그 행의 요일·시각(평일, 30분 단위)
 --
 -- 자유 입력 칸이 없다: 학원은 공개 학원 자료(academy_address_serving)의 기관 키로만, 나머지는 정해진 값으로만 받는다.
+-- 학원은 학교에서 멀어도 받는다(셔틀이 멀리까지 다닌다, 2026-12-09 대표님). 받는 범위는 시범 학교가 있는 수원시·용인시의
+-- 공개 학원 자료(demand_provider_in_scope)이고, 부모는 주변 목록 밖의 학원을 이름으로 찾는다(search_demand_providers).
+-- 학교에서 학원까지 직선거리(distance_m)는 운영자 집계의 거리 구간으로만 쓴다.
 -- 이름·연락처·주소를 받을 길이 없다. 식별은 Supabase 익명 로그인(lib/voter.ts ensureVoter, Turnstile)뿐이다.
 --
 -- 제한: 한 번에 학원 3곳, 한 사람 하루 5번, 전체 하루 500행. 같은 사람·학원·과목은 한 행(다시 보내면 갱신).
@@ -57,6 +60,8 @@ CREATE TABLE IF NOT EXISTS demand_requests (
     provider_key TEXT NOT NULL CHECK (provider_key ~ '^(neis|dojo):.+$'),
     -- 운영자 화면 표시용. 보낼 때 공개 학원 자료에서 복사한다(부모가 적지 않는다)
     provider_name TEXT NOT NULL CHECK (char_length(provider_name) BETWEEN 1 AND 120),
+    -- 학교에서 학원 주소까지 직선거리(m). 거절에 쓰지 않고 운영자 집계의 거리 구간으로만 쓴다
+    distance_m INTEGER CHECK (distance_m IS NULL OR distance_m >= 0),
     school_id TEXT NOT NULL REFERENCES demand_pilot_schools(school_id) ON UPDATE CASCADE ON DELETE CASCADE,
     grade SMALLINT NOT NULL CHECK (grade BETWEEN 0 AND 6),  -- 0 = 입학 전(7세)
     -- 공개 학원 자료의 과목 분류(etl/academy_subjects.py · src/utils/academyCategories.ts)와 같은 키
@@ -85,6 +90,28 @@ CREATE TABLE IF NOT EXISTS demand_request_slots (
     PRIMARY KEY (request_id, weekday)
 );
 
+-- 운영자 알림(2026-12-09 대표님): 새 희망 시간이 들어올 때와 한 학원의 익명 계정 수가 처음 3명에 닿을 때.
+-- 학원에 보내는 경로는 없다. 알림에는 권역·학원 수(새 희망 시간)나 학원 이름(3명 도달)만 남기고 학교·학년·시간은 남기지 않는다.
+-- /admin/demand가 읽고 '확인함'으로 표시한다. 바깥 채널(메일·메신저)로 밀어 보낼 때는 demand_take_alerts()가 아직 안 보낸 것을 넘긴다.
+CREATE TABLE IF NOT EXISTS demand_alerts (
+    alert_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('new', 'threshold')),
+    region TEXT NOT NULL CHECK (region IN ('gwanggyo_sanghyeon', 'seongbok')),
+    providers SMALLINT CHECK (providers IS NULL OR providers BETWEEN 1 AND 3),
+    provider_key TEXT,
+    provider_name TEXT CHECK (provider_name IS NULL OR char_length(provider_name) <= 120),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    seen_at TIMESTAMPTZ,
+    delivered_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS demand_alerts_created_idx ON demand_alerts (created_at DESC);
+
+-- 학원마다 3명에 처음 닿은 때(한 번만 알린다)
+CREATE TABLE IF NOT EXISTS demand_threshold_hits (
+    provider_key TEXT PRIMARY KEY,
+    reached_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- ---------------------------------------------------------------------------
 -- 2. 권한과 RLS — 브라우저는 표를 직접 읽거나 쓰지 못한다. 함수만.
 -- ---------------------------------------------------------------------------
@@ -92,12 +119,33 @@ CREATE TABLE IF NOT EXISTS demand_request_slots (
 ALTER TABLE demand_pilot_schools ENABLE ROW LEVEL SECURITY;
 ALTER TABLE demand_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE demand_request_slots ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE demand_pilot_schools, demand_requests, demand_request_slots FROM PUBLIC, anon, authenticated;
-GRANT ALL ON TABLE demand_pilot_schools, demand_requests, demand_request_slots TO service_role;
+ALTER TABLE demand_alerts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE demand_threshold_hits ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE demand_pilot_schools, demand_requests, demand_request_slots, demand_alerts, demand_threshold_hits
+    FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE demand_pilot_schools, demand_requests, demand_request_slots, demand_alerts, demand_threshold_hits TO service_role;
 
 -- ---------------------------------------------------------------------------
 -- 3. 보내기
 -- ---------------------------------------------------------------------------
+
+-- 희망 시간을 받는 학원 자료의 범위: 시범 학교가 있는 수원시·용인시(academy_address_serving_region_idx를 탄다).
+-- 시범 지역을 넓히면 여기와 src/utils/demand/pilot.ts의 DEMAND_PROVIDER_DISTRICTS를 함께 고친다(단위 검사).
+CREATE OR REPLACE FUNCTION demand_provider_in_scope(p_region TEXT, p_district TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+IMMUTABLE
+AS $$ SELECT p_region = '경기도' AND p_district IN ('수원시', '용인시') $$;
+
+-- 두 좌표의 직선거리(m)
+CREATE OR REPLACE FUNCTION demand_distance_m(p_lat1 DOUBLE PRECISION, p_lng1 DOUBLE PRECISION, p_lat2 DOUBLE PRECISION, p_lng2 DOUBLE PRECISION)
+RETURNS INTEGER
+LANGUAGE sql
+IMMUTABLE
+AS $$
+    SELECT (2 * 6371000 * asin(sqrt(power(sin(radians(p_lat2 - p_lat1) / 2), 2)
+        + cos(radians(p_lat1)) * cos(radians(p_lat2)) * power(sin(radians(p_lng2 - p_lng1) / 2), 2))))::INTEGER
+$$;
 
 -- 'HH:MM' → TIME. 30분 단위만.
 CREATE OR REPLACE FUNCTION demand_parse_time(p_value TEXT)
@@ -116,7 +164,7 @@ $$;
 
 --   {
 --     "school_id": "B000…",                 -- demand_pilot_schools에 있어야 한다
---     "providers": ["neis:J10-1", …],       -- 1~3곳, 학교에서 3km 안의 공개 학원 자료에 있는 키
+--     "providers": ["neis:J10-1", …],       -- 1~3곳, 수원·용인 공개 학원 자료에 있는 키(거리 제한 없음)
 --     "subject": "english", "grade": 1,
 --     "transport_need": "shuttle", "start_when": "next_march",
 --     "slots": [{"weekday": 1, "start": "14:00", "end": "15:30"}, …]   -- 평일 1~5개, 요일 중복 없음
@@ -140,6 +188,8 @@ DECLARE
     v_keys TEXT[];
     v_key TEXT;
     v_name TEXT;
+    v_distance INTEGER;
+    v_region TEXT;
     v_slot JSONB;
     v_slots JSONB := '[]'::jsonb;
     v_weekday INT;
@@ -152,7 +202,7 @@ BEGIN
     IF v_uid IS NULL THEN RAISE EXCEPTION 'demand:sign_in_required' USING ERRCODE = '42501'; END IF;
     IF jsonb_typeof(p_request) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'demand:bad_payload' USING ERRCODE = '22023'; END IF;
 
-    SELECT s.latitude, s.longitude INTO v_lat, v_lng
+    SELECT s.latitude, s.longitude, p.region INTO v_lat, v_lng, v_region
     FROM demand_pilot_schools p JOIN school_master s ON s.school_id = p.school_id
     WHERE p.school_id = v_school;
     IF NOT FOUND OR v_lat IS NULL THEN RAISE EXCEPTION 'demand:school_not_open' USING ERRCODE = '22023'; END IF;
@@ -216,24 +266,24 @@ BEGIN
 
     FOREACH v_key IN ARRAY v_keys LOOP
         IF v_key !~ '^(neis|dojo):.+$' THEN RAISE EXCEPTION 'demand:bad_providers' USING ERRCODE = '22023'; END IF;
-        -- 학교에서 3km 안(위도 ±0.027°, 경도 ±0.034° 상자 먼저)의 공개 학원 자료에 있는 기관만
-        SELECT inst->>'name' INTO v_name
+        -- 수원·용인 공개 학원 자료에 있는 기관만. 거리로 거절하지 않는다(셔틀). 여러 주소면 학교에서 가까운 곳
+        v_name := NULL;
+        SELECT inst->>'name', demand_distance_m(v_lat, v_lng, a.latitude, a.longitude) INTO v_name, v_distance
         FROM academy_address_serving a
         CROSS JOIN LATERAL jsonb_array_elements(a.institutions) inst
-        WHERE a.latitude BETWEEN v_lat - 0.027 AND v_lat + 0.027
-          AND a.longitude BETWEEN v_lng - 0.034 AND v_lng + 0.034
+        WHERE demand_provider_in_scope(a.region, a.district)
           AND a.institutions @> jsonb_build_array(jsonb_build_object('key', v_key))
           AND inst->>'key' = v_key
-          AND 2 * 6371000 * asin(sqrt(power(sin(radians(a.latitude - v_lat) / 2), 2)
-              + cos(radians(v_lat)) * cos(radians(a.latitude)) * power(sin(radians(a.longitude - v_lng) / 2), 2))) <= 3000
+        ORDER BY 2
         LIMIT 1;
-        IF v_name IS NULL OR btrim(v_name) = '' THEN RAISE EXCEPTION 'demand:provider_not_near' USING ERRCODE = '22023'; END IF;
+        IF v_name IS NULL OR btrim(v_name) = '' THEN RAISE EXCEPTION 'demand:provider_unknown' USING ERRCODE = '22023'; END IF;
 
-        INSERT INTO demand_requests AS d (requester_user_id, batch_id, provider_key, provider_name, school_id,
+        INSERT INTO demand_requests AS d (requester_user_id, batch_id, provider_key, provider_name, distance_m, school_id,
             grade, subject, transport_need, start_when)
-        VALUES (v_uid, v_batch, v_key, left(btrim(v_name), 120), v_school, v_grade, v_subject, v_transport, v_start_when)
+        VALUES (v_uid, v_batch, v_key, left(btrim(v_name), 120), v_distance, v_school, v_grade, v_subject, v_transport, v_start_when)
         ON CONFLICT (requester_user_id, provider_key, subject) WHERE status = 'active'
-        DO UPDATE SET batch_id = EXCLUDED.batch_id, provider_name = EXCLUDED.provider_name, school_id = EXCLUDED.school_id,
+        DO UPDATE SET batch_id = EXCLUDED.batch_id, provider_name = EXCLUDED.provider_name, distance_m = EXCLUDED.distance_m,
+            school_id = EXCLUDED.school_id,
             grade = EXCLUDED.grade, transport_need = EXCLUDED.transport_need, start_when = EXCLUDED.start_when,
             updated_at = NOW()
         RETURNING d.request_id INTO v_id;
@@ -246,11 +296,23 @@ BEGIN
         v_out := v_out || jsonb_build_object('request_id', v_id, 'provider_key', v_key, 'provider_name', left(btrim(v_name), 120));
     END LOOP;
 
-    -- 하루에 학원 7곳 이상을 고른 사람의 그날 행은 집계에서 뺀다
+    -- 하루에 학원 7곳 이상을 고른 사람의 그날 행은 집계에서 뺀다(알림도 보내지 않는다)
     IF (SELECT COUNT(DISTINCT provider_key) FROM demand_requests
         WHERE requester_user_id = v_uid AND status IN ('active', 'flagged') AND updated_at > NOW() - INTERVAL '1 day') > 6 THEN
         UPDATE demand_requests SET status = 'flagged'
         WHERE requester_user_id = v_uid AND status = 'active' AND updated_at > NOW() - INTERVAL '1 day';
+    ELSE
+        -- 운영자 알림: 새 희망 시간(권역·학원 수만), 그리고 학원마다 익명 계정 3명에 처음 닿을 때
+        INSERT INTO demand_alerts (kind, region, providers) VALUES ('new', v_region, cardinality(v_keys));
+        FOREACH v_key IN ARRAY v_keys LOOP
+            IF NOT EXISTS (SELECT 1 FROM demand_threshold_hits h WHERE h.provider_key = v_key)
+                AND (SELECT COUNT(DISTINCT requester_user_id) FROM demand_requests
+                     WHERE provider_key = v_key AND status = 'active') >= 3 THEN
+                INSERT INTO demand_threshold_hits (provider_key) VALUES (v_key);
+                INSERT INTO demand_alerts (kind, region, provider_key, provider_name)
+                SELECT 'threshold', v_region, v_key, MAX(provider_name) FROM demand_requests WHERE provider_key = v_key;
+            END IF;
+        END LOOP;
     END IF;
 
     RETURN jsonb_build_object('batch_id', v_batch, 'requests', v_out);
@@ -279,6 +341,41 @@ BEGIN
 END;
 $$;
 
+-- 학원 이름으로 찾기(주변 목록 밖의 학원). 시범 학교에서만, 수원·용인 공개 학원 자료에서 이름에 검색어가 든 기관 최대 20곳.
+-- 이름이 검색어로 시작하는 곳, 학교에서 가까운 곳 순. 보내기 전에도 쓰므로 anon도 부른다(공개 자료라 새로 드러나는 것이 없다).
+CREATE OR REPLACE FUNCTION search_demand_providers(p_query TEXT, p_school_id TEXT)
+RETURNS TABLE (provider_key TEXT, name TEXT, provider_type TEXT, district TEXT, distance_m INTEGER, subjects JSONB)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+    WITH q AS (
+        SELECT btrim(p_query) AS text,
+            '%' || replace(replace(replace(btrim(p_query), '\', '\\'), '%', '\%'), '_', '\_') || '%' AS pattern
+    ),
+    school AS (
+        SELECT s.latitude, s.longitude FROM demand_pilot_schools p JOIN school_master s ON s.school_id = p.school_id
+        WHERE p.school_id = p_school_id
+    ),
+    hits AS (
+        SELECT DISTINCT ON (inst->>'key') inst->>'key' AS provider_key, inst->>'name' AS name, inst->>'type' AS provider_type,
+            a.district, demand_distance_m(school.latitude, school.longitude, a.latitude, a.longitude) AS distance_m,
+            COALESCE(inst->'subjects', '[]'::jsonb) AS subjects,
+            (inst->>'name') ILIKE (SELECT text FROM q) || '%' AS prefix
+        FROM school, q, academy_address_serving a
+        CROSS JOIN LATERAL jsonb_array_elements(a.institutions) inst
+        WHERE char_length(q.text) BETWEEN 2 AND 30
+          AND demand_provider_in_scope(a.region, a.district)
+          AND (inst->>'key') ~ '^(neis|dojo):.+$'
+          AND (inst->>'name') ILIKE q.pattern
+        ORDER BY inst->>'key', distance_m
+    )
+    SELECT provider_key, name, provider_type, district, distance_m, subjects
+    FROM hits ORDER BY prefix DESC, distance_m, name
+    LIMIT 20;
+$$;
+
 -- 본인이 이 학교로 보낸 살아 있는 희망 시간(기기를 바꾸지 않았다면 같은 익명 계정). 화면이 '알린 학원'을 다시 그린다.
 CREATE OR REPLACE FUNCTION my_demand_requests(p_school_id TEXT)
 RETURNS JSONB
@@ -291,6 +388,7 @@ AS $$
         'request_id', d.request_id, 'provider_key', d.provider_key, 'provider_name', d.provider_name,
         'subject', d.subject, 'grade', d.grade, 'transport_need', d.transport_need, 'start_when', d.start_when,
         'updated_at', d.updated_at,
+        'distance_m', d.distance_m,
         'slots', (SELECT jsonb_agg(jsonb_build_object('weekday', s.weekday,
             'start', to_char(s.start_time, 'HH24:MI'), 'end', to_char(s.end_time, 'HH24:MI')) ORDER BY s.weekday)
             FROM demand_request_slots s WHERE s.request_id = d.request_id)
@@ -345,10 +443,14 @@ BEGIN
         UNION ALL SELECT request_id, requester_user_id, provider_key, 'grade', grade::TEXT FROM base
         UNION ALL SELECT request_id, requester_user_id, provider_key, 'transport_need', transport_need FROM base
         UNION ALL SELECT request_id, requester_user_id, provider_key, 'start_when', start_when FROM base
+        -- 학교에서 학원까지 거리 구간(셔틀 수요를 보려고). 거리를 모르면 빠진다
+        UNION ALL SELECT request_id, requester_user_id, provider_key, 'distance',
+            CASE WHEN distance_m < 1000 THEN 'under_1km' WHEN distance_m < 3000 THEN '1_3km' ELSE 'over_3km' END
+            FROM base WHERE distance_m IS NOT NULL
     ),
     provider_totals AS (
         SELECT provider_key, MAX(provider_name) AS provider_name, COUNT(DISTINCT requester_user_id) AS n,
-            array_agg(DISTINCT school_id) AS schools
+            array_agg(DISTINCT school_id) AS schools, MIN(distance_m) AS distance_min, MAX(distance_m) AS distance_max
         FROM base GROUP BY provider_key
     )
     SELECT jsonb_build_object(
@@ -374,6 +476,7 @@ BEGIN
         -- 3명 이상인 학원만 이름과 세부를 낸다. 나머지는 위 providers_hidden 수로만 보인다.
         'providers', COALESCE((SELECT jsonb_agg(jsonb_build_object(
                 'provider_key', t.provider_key, 'provider_name', t.provider_name, 'count', t.n,
+                'distance_min_m', t.distance_min, 'distance_max_m', t.distance_max,
                 'schools', (SELECT jsonb_agg(sm.school_name ORDER BY sm.school_name) FROM school_master sm WHERE sm.school_id = ANY(t.schools)),
                 'cells', COALESCE((SELECT jsonb_agg(jsonb_build_object('weekday', weekday, 'hour', hour, 'count', demand_k(n)) ORDER BY weekday, hour)
                     FROM (SELECT weekday, hour, COUNT(DISTINCT requester_user_id) AS n FROM hour_hits h
@@ -388,6 +491,59 @@ BEGIN
 END;
 $$;
 
+-- 운영자 알림 목록(최근 100건)과 안 본 수. /admin/demand가 처음에 부른다.
+CREATE OR REPLACE FUNCTION demand_admin_alerts()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    IF NOT is_etl_admin() THEN RAISE EXCEPTION 'demand:admin_required' USING ERRCODE = '42501'; END IF;
+    RETURN jsonb_build_object(
+        'unseen', (SELECT COUNT(*) FROM demand_alerts WHERE seen_at IS NULL),
+        'alerts', COALESCE((SELECT jsonb_agg(jsonb_build_object('alert_id', alert_id, 'kind', kind, 'region', region,
+                'providers', providers, 'provider_name', provider_name, 'created_at', created_at, 'seen', seen_at IS NOT NULL)
+                ORDER BY created_at DESC)
+            FROM (SELECT * FROM demand_alerts ORDER BY created_at DESC LIMIT 100) a), '[]'::jsonb));
+END;
+$$;
+
+-- 안 본 알림을 모두 확인함으로. 바꾼 수를 돌려준다.
+CREATE OR REPLACE FUNCTION demand_admin_mark_alerts_seen()
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_count INTEGER;
+BEGIN
+    IF NOT is_etl_admin() THEN RAISE EXCEPTION 'demand:admin_required' USING ERRCODE = '42501'; END IF;
+    UPDATE demand_alerts SET seen_at = NOW() WHERE seen_at IS NULL;
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    RETURN v_count;
+END;
+$$;
+
+-- 바깥 채널로 밀어 보낼 발송기(서비스 키)가 부른다: 아직 안 보낸 알림을 돌려주고 보낸 것으로 표시한다.
+-- 발송 채널(메일·메신저)은 아직 정하지 않았다 — sql/EXECUTION_GUIDE.md 49절.
+CREATE OR REPLACE FUNCTION demand_take_alerts(p_limit INTEGER DEFAULT 50)
+RETURNS JSONB
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+    WITH taken AS (
+        UPDATE demand_alerts SET delivered_at = NOW()
+        WHERE alert_id IN (SELECT alert_id FROM demand_alerts WHERE delivered_at IS NULL
+                           ORDER BY alert_id LIMIT LEAST(GREATEST(p_limit, 1), 200))
+        RETURNING alert_id, kind, region, providers, provider_name, created_at
+    )
+    SELECT COALESCE(jsonb_agg(to_jsonb(taken) ORDER BY alert_id), '[]'::jsonb) FROM taken;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 5. 보관 기간(처리방침 9항): 마지막 갱신 1년 뒤, 취소는 30일 뒤 삭제
 -- ---------------------------------------------------------------------------
@@ -398,7 +554,10 @@ LANGUAGE sql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-    WITH gone AS (
+    WITH old_alerts AS (
+        DELETE FROM demand_alerts WHERE created_at < NOW() - INTERVAL '1 year'
+    ),
+    gone AS (
         DELETE FROM demand_requests
         WHERE updated_at < NOW() - INTERVAL '1 year'
            OR (status = 'withdrawn' AND updated_at < NOW() - INTERVAL '30 days')
@@ -412,20 +571,32 @@ $$;
 -- ---------------------------------------------------------------------------
 
 REVOKE ALL ON FUNCTION demand_parse_time(TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION demand_provider_in_scope(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION demand_distance_m(DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION search_demand_providers(TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION demand_k(BIGINT) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION submit_demand_request(JSONB) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION withdraw_demand_request(UUID[]) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION my_demand_requests(TEXT) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION demand_admin_report(TEXT, INTEGER) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION purge_demand_requests() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION demand_admin_alerts() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION demand_admin_mark_alerts_seen() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION demand_take_alerts(INTEGER) FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION demand_parse_time(TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION demand_provider_in_scope(TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION demand_distance_m(DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION) TO service_role;
+GRANT EXECUTE ON FUNCTION search_demand_providers(TEXT, TEXT) TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION demand_k(BIGINT) TO service_role;
 GRANT EXECUTE ON FUNCTION submit_demand_request(JSONB) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION withdraw_demand_request(UUID[]) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION my_demand_requests(TEXT) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION demand_admin_report(TEXT, INTEGER) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION purge_demand_requests() TO service_role;
+GRANT EXECUTE ON FUNCTION demand_admin_alerts() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION demand_admin_mark_alerts_seen() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION demand_take_alerts(INTEGER) TO service_role;
 
 -- ---------------------------------------------------------------------------
 -- 7. 보관 작업 — 매월 1일 04:45 KST
