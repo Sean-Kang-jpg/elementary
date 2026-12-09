@@ -374,6 +374,17 @@ if (process.argv.includes('--home-timetable')) {
   process.exit(0)
 }
 
+// B1 verifies the built static pages and uses browser fixtures for the real quiz flow.
+if (process.argv.includes('--type-test')) {
+  const { smokeTypeTest } = await import('./type-test-smoke.mjs')
+  try {
+    await smokeTypeTest({ baseUrl, projectRoot, run, waitFor, assertPage })
+  } finally {
+    run(['close'], { quiet: true })
+  }
+  process.exit(0)
+}
+
 // TT-01 is deterministic and runs without public map or database credentials.
 if (process.argv.includes('--tt01')) {
   const { smokeTimetableInput } = await import('./tt01-smoke.mjs')

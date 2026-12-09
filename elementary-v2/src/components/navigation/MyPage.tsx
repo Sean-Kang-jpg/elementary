@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Building2, ChevronRight, GraduationCap, Heart, Map, Trash2 } from 'lucide-react'
 import { VIEW_PATHS } from '../../utils/urlState'
 import type { Profile } from '../../utils/profile'
+import type { TypeTestProfile } from '../../utils/typeTestProfile'
 import { readTypeResult, typeTestPath } from '../../utils/typeTest'
 import { FavoriteRecord, readFavorites, removeFavorite, subscribeFavorites } from '../../utils/favorites'
 import EntryProfile from '../content/EntryProfile'
@@ -39,7 +40,7 @@ export default function MyPage({ onNavigate, onOpenSaved, entryYear, onEntryYear
         <p className="content-page__lead">우리 집 설정과 관심 학교·아파트·학원을 모아 둬요.</p>
         <EntryProfile entryYear={entryYear} profile={profile} onEntryYearChange={onEntryYearChange} />
         <p className="my-help"><a href={typeTestPath('my')}>
-          {readTypeResult('typeTest' in profile ? profile.typeTest : null) ? '저장한 오후 유형 보기' : '우리 집 오후 유형 테스트'}
+          {readTypeResult((profile as TypeTestProfile).typeTest) ? '저장한 오후 유형 보기' : '우리 집 오후 유형 테스트'}
         </a></p>
         <MySavedAcademies onNavigate={onNavigate} />
 

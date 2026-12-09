@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Download, Link2, Share2 } from 'lucide-react'
 import MainLayout from '../layout/MainLayout'
 import { initAnalytics, trackPageView } from '../../utils/analytics'
-import { readProfile, saveProfile, type Profile } from '../../utils/profile'
+import { readProfile } from '../../utils/profile'
+import { readProfileTypeResult, saveProfileTypeResult } from '../../utils/typeTestProfile'
 import { typeReturnAnswer } from '../../utils/schedule/typePresets'
-import { findType, readTypeResult, scoreTypeTest, typeSharePath, typeTest, typeTestPath, type TypeResult, type TypeTestSource } from '../../utils/typeTest'
+import { findType, scoreTypeTest, typeSharePath, typeTest, typeTestPath, type TypeResult, type TypeTestSource } from '../../utils/typeTest'
 import { trackTypeResultShare, trackTypeTestComplete, trackTypeTestStart, trackTypeTestStep } from '../../utils/typeTestAnalytics'
 import { timetablePath } from '../../utils/urlState'
 import TypeExample from './TypeExample'
 import './type-test.css'
-
-type LocalProfile = Profile & { typeTest?: TypeResult }
 
 const sourceFrom = (value: string | null): TypeTestSource =>
   value === 'home' || value === 'timetable' || value === 'guide' || value === 'my' ? value : 'link'
@@ -66,7 +65,7 @@ export default function TypeTestPage() {
   const route = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '')
   const isTest = route === '/type'
   const shared = isTest ? undefined : findType(route.match(/^\/type\/([^/]+)$/)?.[1])
-  const [result, setResult] = useState(() => isTest && params.get('start') !== '1' ? readTypeResult((readProfile() as LocalProfile).typeTest) : null)
+  const [result, setResult] = useState(() => isTest && params.get('start') !== '1' ? readProfileTypeResult() : null)
   const [answers, setAnswers] = useState<string[]>([])
   const [step, setStep] = useState(0)
   const [saveFailed, setSaveFailed] = useState(false)
@@ -112,10 +111,7 @@ export default function TypeTestPage() {
     const scored = scoreTypeTest(next)
     if (!scored) return
     completing.current = true
-    const profile: LocalProfile = { ...readProfile(), typeTest: scored }
-    saveProfile(profile)
-    const persisted = readTypeResult((readProfile() as LocalProfile).typeTest)
-    const saved = persisted?.primary === scored.primary && persisted.secondary === scored.secondary
+    const saved = saveProfileTypeResult(scored)
     setSaveFailed(!saved)
     setResult(scored)
     if (saved) trackTypeTestComplete(scored)
