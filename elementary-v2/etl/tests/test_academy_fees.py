@@ -6,11 +6,12 @@ Cases come from the 2026-12-09 NEIS sample
 
 import sys
 import unittest
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from academy_fees import fee_disclosure, item_period, parse_items  # noqa: E402
+from academy_fees import fee_disclosure, item_period, parse_items, stale_before  # noqa: E402
 from build_academy_marker_snapshot import institution_list  # noqa: E402
 
 
@@ -49,6 +50,14 @@ class FeeDisclosureTest(unittest.TestCase):
     def row(self, text, **extra):
         return {"PSNBY_THCC_CNTNT": text, "THCC_OTHBC_YN": "Y", "LOAD_DTM": "20261122", **extra}
 
+    def test_two_year_cut(self):
+        today = date(2026, 12, 9)
+        self.assertEqual(stale_before(today), "2024-12-09")
+        self.assertIsNotNone(fee_disclosure(self.row("코딩 4주:112000", LOAD_DTM="20241209"), today))
+        self.assertIsNone(fee_disclosure(self.row("코딩 4주:112000", LOAD_DTM="20241208"), today))
+        self.assertIsNone(fee_disclosure(self.row("코딩 4주:112000", LOAD_DTM="20231018"), today))
+        self.assertEqual(stale_before(date(2028, 2, 29)), "2026-02-28")
+
     def test_keeps_stated_period_items_only(self):
         result = fee_disclosure(self.row("초등영어A(4주)(주1회,회당105분):80000, 초등영어(주3회,회115분):250000, 중등영어:300000"))
         self.assertEqual(result, {
@@ -82,7 +91,7 @@ class MarkerInstitutionTest(unittest.TestCase):
                  "ATPT_OFCDC_SC_CODE": "J10", "ACA_ASNUM": "3000000001",
                  "LE_CRSE_LIST_NM": "코딩 4주", "PSNBY_THCC_CNTNT": "코딩 4주:112000, 코딩A:90000",
                  "THCC_OTHBC_YN": "Y", "LOAD_DTM": "20250413"}]
-        [entry] = institution_list(rows)
+        [entry] = institution_list(rows, today=date(2026, 12, 9))
         self.assertEqual(entry["fees"], {"as_of": "2025-04-13", "items": [{"name": "코딩 4주", "won": 112000, "per": "4주"}], "hidden": 1})
 
     def test_marker_entry_without_fees(self):

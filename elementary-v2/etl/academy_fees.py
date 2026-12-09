@@ -18,6 +18,9 @@ showed (docs/research/academy-fees/FEE_DISCLOSURE_SAMPLE_20261209.md):
   only and are skipped. THCC_OTHBC_YN = 'N' marks a fee the office does not make
   public; nothing is published for it.
 - LOAD_DTM is when the office's record was last loaded; it is the 기준일 shown.
+  A disclosure whose 기준일 is more than two years before the run date is dropped
+  (대표 결정 2026-12-09); the screen applies the same cut on the day it is viewed
+  (src/utils/feeDisclosure.ts), so a row that ages past it between runs is hidden too.
 
 The result goes into the institution's entry in academy_address_serving.institutions
 (build_academy_marker_snapshot.py), so no new table or SQL is needed.
@@ -26,6 +29,7 @@ The result goes into the institution's entry in academy_address_serving.institut
 from __future__ import annotations
 
 import re
+from datetime import date
 
 # 'name:amount' pairs. The name runs up to ':<digits>' followed by a comma or the end,
 # so commas inside a name stay in it.
@@ -43,6 +47,16 @@ SESSIONS = re.compile(r"(?<![0-9주])(?<!주\s)(\d{1,3})\s*회(?![당차0-9])")
 MIN_WON = 10_000
 MAX_WON = 5_000_000
 MAX_ITEMS = 8
+MAX_AGE_YEARS = 2
+
+
+def stale_before(today: date) -> str:
+    """The oldest 기준일 still shown on `today`: the same day two years earlier (2월 29일은 28일)."""
+    try:
+        cutoff = today.replace(year=today.year - MAX_AGE_YEARS)
+    except ValueError:
+        cutoff = today.replace(year=today.year - MAX_AGE_YEARS, day=28)
+    return cutoff.isoformat()
 
 
 def parse_items(text: str) -> list[tuple[str, int]]:
@@ -83,11 +97,12 @@ def load_date(value: str) -> str | None:
     return f"{digits[:4]}-{digits[4:6]}-{digits[6:]}"
 
 
-def fee_disclosure(row: dict) -> dict | None:
+def fee_disclosure(row: dict, today: date | None = None) -> dict | None:
     """The publishable part of one NEIS row's fee disclosure, or None.
 
     {"as_of": "2026-11-15", "items": [{"name", "won", "per"}], "hidden": 3}
     'hidden' counts the items left out because their period is not stated.
+    None when the 기준일 is more than two years before `today` (default: the run date).
     """
     if str(row.get("THCC_OTHBC_YN") or "").strip().upper() == "N":
         return None
@@ -107,6 +122,6 @@ def fee_disclosure(row: dict) -> dict | None:
         seen.add((name, won))
         shown.append({"name": name[:40], "won": won, "per": period})
     as_of = load_date(str(row.get("LOAD_DTM") or ""))
-    if not shown or not as_of:
+    if not shown or not as_of or as_of < stale_before(today or date.today()):
         return None
     return {"as_of": as_of, "items": shown[:MAX_ITEMS], "hidden": hidden + max(0, len(shown) - MAX_ITEMS)}

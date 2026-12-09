@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+from datetime import date
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -48,7 +49,7 @@ def split_subjects(value: str) -> list[str]:
     return [item.strip() for item in normalized.split(",") if item.strip()]
 
 
-def institution_list(rows: list[dict]) -> list[dict]:
+def institution_list(rows: list[dict], today: date | None = None) -> list[dict]:
     """The institutions at one address, one entry per institution.
 
     key: the institution key shared with academy_institutions.py (neis:{교육청}-{지정번호}),
@@ -60,7 +61,8 @@ def institution_list(rows: list[dict]) -> list[dict]:
     (academy_levels.py), left out when they name none - most academies.
     fees: the education-office fee disclosure items whose name states the period they
     cover, with the NEIS load date (academy_fees.py). Left out when none does - most
-    academies; 학원 rows carry no fee text in NEIS at all, only 교습소 do.
+    academies; 학원 rows carry no fee text in NEIS at all, only 교습소 do. A 기준일
+    more than two years before `today` (default: the run date) is dropped.
     """
     by_identity: dict[tuple, dict] = {}
     for row in rows:
@@ -72,7 +74,7 @@ def institution_list(rows: list[dict]) -> list[dict]:
         levels = classify_levels(str(row.get("LE_CRSE_LIST_NM") or ""), str(row.get("PSNBY_THCC_CNTNT") or ""), name)
         if levels:
             item["levels"] = levels
-        fees = fee_disclosure(row)
+        fees = fee_disclosure(row, today)
         if fees:
             item["fees"] = fees
         if key:

@@ -5,6 +5,9 @@
  *
  * 화면은 늘 세 가지를 함께 보인다: '교육청 신고 교습비'라는 이름, 기준일(NEIS 적재일), 실제 청구액과
  * 다를 수 있다는 안내. 표본 조사: docs/research/academy-fees/FEE_DISCLOSURE_SAMPLE_20261209.md.
+ *
+ * 기준일이 오늘로부터 2년 넘게 지난 교습비는 숨긴다(대표 결정 2026-12-09). ETL(academy_fees.stale_before)도
+ * 실행일 기준으로 같은 선을 긋고, 화면은 보는 날 기준으로 한 번 더 긋는다 — 갱신 사이에 2년을 넘긴 기관도 숨는다.
  */
 
 export interface FeeItem {
@@ -29,12 +32,24 @@ const PERIOD = /^\d{1,3}(?:\.\d)?(?:주|회|개월)$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const MIN_WON = 10_000
 const MAX_WON = 5_000_000
+export const MAX_AGE_YEARS = 2
 
-/** 서버 JSON을 믿지 않고 다시 거른다. 기간이 불명확한 항목은 여기서도 버린다. */
-export const toFeeDisclosure = (value: unknown): FeeDisclosure | undefined => {
+const pad = (value: number) => String(value).padStart(2, '0')
+
+/** `today`(기기 날짜)에 아직 보이는 가장 오래된 기준일. 2년 전 같은 날, 2월 29일은 28일. */
+export const staleBefore = (today: Date): string => {
+  const year = today.getFullYear() - MAX_AGE_YEARS
+  const month = today.getMonth() + 1
+  const day = month === 2 && today.getDate() === 29 ? 28 : today.getDate()
+  return `${year}-${pad(month)}-${pad(day)}`
+}
+
+/** 서버 JSON을 믿지 않고 다시 거른다. 기간이 불명확한 항목과 2년 넘은 기준일은 여기서도 버린다. */
+export const toFeeDisclosure = (value: unknown, today: Date = new Date()): FeeDisclosure | undefined => {
   if (!value || typeof value !== 'object') return undefined
   const raw = value as Record<string, unknown>
   if (typeof raw.as_of !== 'string' || !DATE.test(raw.as_of) || !Array.isArray(raw.items)) return undefined
+  if (raw.as_of < staleBefore(today)) return undefined
   let dropped = 0
   const items: FeeItem[] = []
   raw.items.forEach((entry) => {
