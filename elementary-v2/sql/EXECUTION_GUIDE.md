@@ -602,3 +602,16 @@ did not keep 신반포 한신 as one complex: the masters it reads carry the thr
 same way. Why the serving rows before the rebuild grouped them differently from the masters was
 not established — the masters are private. Checked with the anon key: every one of the 46,461
 apartment URLs in the production sitemap is still served (46,450) or `moved` (11); none is lost.
+
+## 46: same-name lookup index on serving (2026-12-09) — 운영 미적용, 승인 대기
+
+Every `/apt` page (`api/detail.js`, `apartmentPage`) reads the complexes with this one's region,
+district and name — plain equality on three columns, no ORDER BY. Without an index each edge-cache
+miss scans all of serving (~49k rows, ~2,100 blocks). `46` adds a btree on
+`(region, district, complex_name)` with `CREATE INDEX CONCURRENTLY`.
+
+1. Run the one statement on its own in the SQL editor (CONCURRENTLY cannot run in a transaction).
+2. `select indisvalid from pg_index where indexrelid = 'school_apartment_serving_name_lookup_idx'::regclass;` → `t`.
+   If `f`, `drop index concurrently` it and run again.
+3. The `EXPLAIN (ANALYZE, BUFFERS)` in the file's header uses the new index.
+4. Rollback: `drop index concurrently if exists school_apartment_serving_name_lookup_idx;`

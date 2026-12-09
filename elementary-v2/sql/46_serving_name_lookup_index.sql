@@ -1,0 +1,39 @@
+-- Index for the apartment page's same-name lookup.
+-- 2026-12-09. Not applied. Apply in the SQL editor, alone, after the owner approves.
+--
+-- api/detail.js (apartmentPage) builds every /apt page with a read of the
+-- complexes that share this one's region, district and name, to find the
+-- building group and its canonical address:
+--   GET school_apartment_serving?region=eq.X&district=eq.Y&complex_name=eq.Z&limit=500
+-- PostgREST sends that as plain equality on the three columns, with no
+-- function (lower, trim) and no ORDER BY. No index covers it, so each page a
+-- crawler misses in the edge cache scans all ~49k serving rows (about 2,100
+-- blocks, measured locally; 4 with this index, same result).
+--
+-- The index is on the plain columns on purpose: an expression index such as
+-- lower(complex_name) would not be used by the query above. It does not help
+-- the name search box (complex_name ILIKE '%term%'); that needs pg_trgm.
+--
+-- CONCURRENTLY keeps serving readable while the index builds. It cannot run in
+-- a transaction, so run this statement on its own (the SQL editor runs a
+-- single statement outside an explicit transaction). If it fails part way it
+-- leaves an INVALID index: DROP INDEX CONCURRENTLY it and run again.
+--
+-- The monthly refresh replaces serving with DELETE + INSERT and keeps indexes,
+-- so this survives the ETL.
+--
+-- Verify:
+--   SELECT indexname, indexdef FROM pg_indexes
+--    WHERE tablename = 'school_apartment_serving'
+--      AND indexname = 'school_apartment_serving_name_lookup_idx';      -- 1 row
+--   SELECT indisvalid FROM pg_index
+--    WHERE indexrelid = 'school_apartment_serving_name_lookup_idx'::regclass;  -- t
+--   EXPLAIN (ANALYZE, BUFFERS)
+--   SELECT complex_public_key FROM school_apartment_serving
+--    WHERE region = '서울특별시' AND district = '강남구' AND complex_name = '은마'
+--    LIMIT 500;   -- Index Scan (or Bitmap) on school_apartment_serving_name_lookup_idx
+-- Rollback:
+--   DROP INDEX CONCURRENTLY IF EXISTS school_apartment_serving_name_lookup_idx;
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS school_apartment_serving_name_lookup_idx
+    ON school_apartment_serving (region, district, complex_name);

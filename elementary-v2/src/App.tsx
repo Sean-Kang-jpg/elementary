@@ -28,6 +28,8 @@ import { readEntryYear } from './utils/entryYear'
 import { startFamilyPlan, type PlanFace } from './utils/familyPlan'
 import { getApartmentByPublicKey, getSchoolDetail, resolveApartmentPublicKey, type ResolvedApartmentKey } from './services/dataService'
 import PendingApartmentSheet from './components/apartment/PendingApartmentSheet'
+import ApartmentLoadErrorSheet from './components/apartment/ApartmentLoadErrorSheet'
+import { retryOnceOnTimeout } from './utils/transientError'
 import { readFavorites, subscribeFavorites, type FavoriteRecord } from './utils/favorites'
 import { initAnalytics, markEntry, rememberDetailEntry, takeEntry, track, trackDisplayedScreen, type EntrySource } from './utils/analytics'
 import { takePrerenderHomeClick } from './utils/prerenderHomeClick'
@@ -190,8 +192,15 @@ function MapApplication() {
   // 배정 학교가 아직 없는 단지의 주소로 들어온 경우. 선택 상태(학교·아파트)에는 넣지 않는다 —
   // 넣으면 주소 동기화와 상세 조회 집계가 배정이 있는 단지처럼 다룬다.
   const [pendingApartment, setPendingApartment] = useState<ResolvedApartmentKey | null>(null)
+  // 주소로 연 단지를 불러오지 못한 경우(대개 DB가 바쁜 순간의 시간 초과). 예전에는 콘솔에만
+  // 남고 지도만 보여서 "상세가 안 뜬다"로 보였다. 공개 키를 들고 있다가 다시 시도에 쓴다.
+  const [apartmentLoadError, setApartmentLoadError] = useState<string | null>(null)
+  const [apartmentRetrying, setApartmentRetrying] = useState(false)
   useEffect(() => {
-    if (state.selectedSchool || state.selectedApartment) setPendingApartment(null)
+    if (state.selectedSchool || state.selectedApartment) {
+      setPendingApartment(null)
+      setApartmentLoadError(null)
+    }
   }, [state.selectedSchool, state.selectedApartment])
   // 뒤로·앞으로 가기로 되돌아온 상세는 새로 연 상세가 아니다. 상세 조회 이벤트를
   // 보내면 한 번 본 학교가 오갈 때마다 다시 집계된다. 시간 구간 플래그로는 안
@@ -235,12 +244,28 @@ function MapApplication() {
     return true
   }, [dispatch])
 
+  // 주소의 단지를 연다. 시간 초과면 한 번 더 묻고, 그래도 안 되면 안내 시트를 띄운다.
+  // 기다리는 사이 다른 주소로 옮겼으면 그 화면에 안내를 얹지 않는다.
+  const openApartmentRoute = useCallback(async (key: string) => {
+    try {
+      await retryOnceOnTimeout(() => openApartment(key))
+      setApartmentLoadError(null)
+    } catch (error) {
+      console.error('Failed to open the apartment:', error)
+      const now = parseRoute(window.location.pathname, window.location.search)
+      if (now.kind === 'apartment' && now.key.toUpperCase() === key.toUpperCase()) setApartmentLoadError(key)
+    }
+  }, [openApartment])
+
   const applyRoute = useCallback(async (route: Route) => {
     restoring.current = true
     try {
       // 상세가 아닌 주소는 선택이 없는 상태다. admin은 App이 따로 분기하므로
       // 여기까지 오지 않는다.
-      if (route.kind !== 'apartment') setPendingApartment(null)
+      if (route.kind !== 'apartment') {
+        setPendingApartment(null)
+        setApartmentLoadError(null)
+      }
       if (route.kind !== 'school' && route.kind !== 'apartment') {
         dispatch({ type: 'SET_SELECTED_APARTMENT', payload: null })
         dispatch({ type: 'SET_SELECTED_SCHOOL', payload: null })
@@ -253,13 +278,26 @@ function MapApplication() {
         dispatch({ type: 'SET_SELECTED_SCHOOL', payload: school })
         return
       }
-      await openApartment(route.key)
+      await openApartmentRoute(route.key)
     } catch (error) {
       console.error('Failed to restore the route:', error)
     } finally {
       restoring.current = false
     }
-  }, [dispatch, openApartment])
+  }, [dispatch, openApartmentRoute])
+
+  const retryApartment = useCallback(async () => {
+    const key = apartmentLoadError
+    if (!key || apartmentRetrying) return
+    setApartmentRetrying(true)
+    restoring.current = true
+    try {
+      await openApartmentRoute(key)
+    } finally {
+      restoring.current = false
+      setApartmentRetrying(false)
+    }
+  }, [apartmentLoadError, apartmentRetrying, openApartmentRoute])
 
   // 처음 열렸을 때, 그리고 뒤로 가기마다 주소를 화면과 선택으로 되돌린다.
   useEffect(() => {
@@ -623,6 +661,17 @@ function MapApplication() {
           isOpen={view === 'map' && !state.selectedSchool && !state.selectedApartment && !state.selectedMapPlace}
           onClose={() => {
             setPendingApartment(null)
+            syncPath(VIEW_PATHS.map, { push: false })
+          }}
+        />
+      )}
+      {apartmentLoadError && (
+        <ApartmentLoadErrorSheet
+          isOpen={view === 'map' && !state.selectedSchool && !state.selectedApartment && !state.selectedMapPlace}
+          retrying={apartmentRetrying}
+          onRetry={() => { void retryApartment() }}
+          onClose={() => {
+            setApartmentLoadError(null)
             syncPath(VIEW_PATHS.map, { push: false })
           }}
         />
