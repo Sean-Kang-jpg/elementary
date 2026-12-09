@@ -7,10 +7,16 @@ disables a public repository's schedules after 60 days without activity. This
 checks three things and writes the problems, if any, for the workflow to file:
 
 1. the recurring workflow is still enabled;
-2. it started from its schedule within the last ``--max-gap-hours``;
-3. no enabled etl_schedules source is past its due time by more than its grace
-   (two days for a daily source, three otherwise), so a run that starts but never
-   refreshes a source - held, failing, or skipping it - is caught too.
+2. it started from its schedule within the last ``--max-gap-hours`` (it starts on
+   the 2nd of each month and every Monday, so 9 days covers one missed start);
+3. no enabled etl_schedules source is past its due time by more than its grace,
+   so a run that starts but never refreshes a source - held, failing, or
+   skipping it - is caught too. A source the recurring run executes has a week
+   and a day, one weekly start plus a delayed one, since 2026-12 (SQL 47).
+
+Sources a person refreshes by hand (``run_due_etl.MANUAL_SOURCES``: the
+quarterly school notices) are not failures when due. They are written as
+``reminders``, which the workflow files once as an ``etl-reminder`` issue.
 """
 
 from __future__ import annotations
@@ -33,7 +39,11 @@ import upload_operational_masters as uploader  # noqa: E402
 
 WORKFLOW = "etl-recurring.yml"
 GRACE = {"daily": timedelta(days=2)}
-DEFAULT_GRACE = timedelta(days=3)
+# The recurring workflow starts on the 2nd and every Monday (etl-recurring.yml):
+# a due source waits at most a week for a start, and GitHub has delayed one by a day.
+DEFAULT_GRACE = timedelta(days=8)
+# A manual source is a reminder from its due date; it is overdue a month later.
+MANUAL_GRACE = timedelta(days=30)
 
 
 def github_json(path: str) -> Any:
@@ -65,11 +75,31 @@ def workflow_problems(workflow: dict[str, Any], runs: list[dict[str, Any]], now:
     return problems
 
 
+def manual_reminders(schedules: list[dict[str, Any]], now: datetime) -> list[str]:
+    """Hand-refreshed sources that are due: one line each, for the reminder issue."""
+    reminders = []
+    for row in schedules:
+        if row["source_name"] not in due.MANUAL_SOURCES:
+            continue
+        runs_from = due.parse_timestamp(row.get("next_due_at"))
+        if runs_from is None or runs_from > now:
+            continue
+        late = now - runs_from
+        reminders.append(
+            f"`{row['source_name']}` 갱신 차례입니다(예정 {runs_from.date().isoformat()}, "
+            f"마지막 {row.get('last_success_at') or '없음'}"
+            + (f", {late.days}일 지남" if late > MANUAL_GRACE else "")
+            + "). 가정통신문·공시 문서를 추출·검수해 load_school_afterschool / "
+            "load_school_day_estimates로 --apply하면 다음 분기로 넘어갑니다."
+        )
+    return reminders
+
+
 def schedule_problems(schedules: list[dict[str, Any]], now: datetime) -> list[str]:
     problems = []
     for row in schedules:
         cadence = row.get("cadence_unit")
-        if cadence == "manual":
+        if cadence == "manual" or row["source_name"] in due.MANUAL_SOURCES:
             continue
         runs_from = due.effective_due(due.parse_timestamp(row.get("next_due_at")), cadence)
         if runs_from is None:
@@ -86,7 +116,8 @@ def schedule_problems(schedules: list[dict[str, Any]], now: datetime) -> list[st
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY"))
-    parser.add_argument("--max-gap-hours", type=float, default=50)
+    # Starts: the 2nd of each month and every Monday. 9 days is one missed start.
+    parser.add_argument("--max-gap-hours", type=float, default=9 * 24)
     parser.add_argument("--output", type=Path, default=due.RUNTIME_DIR / "etl_watch.json")
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
@@ -99,8 +130,9 @@ def main() -> None:
     schedules = due.fetch_schedules(url, key)
     due.print_schedules(schedules, now)
     problems += schedule_problems(schedules, now)
+    reminders = manual_reminders(schedules, now)
 
-    report = {"checked_at": now.isoformat(), "problems": problems}
+    report = {"checked_at": now.isoformat(), "problems": problems, "reminders": reminders}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))

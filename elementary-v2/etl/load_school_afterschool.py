@@ -467,7 +467,24 @@ def main() -> None:
             last = max(p['seq'] for p in rows['school_afterschool_programs'] if p['school_id'] == r['school_id'])
             rest(url, service_key, f"school_afterschool_programs?school_id=eq.{r['school_id']}&seq=gt.{last}", method='DELETE',
                  headers={'Prefer': 'return=minimal'})
+    if args.apply:
+        mark_notices_refreshed()
     print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
+def mark_notices_refreshed() -> None:
+    """Move etl_schedules 'school-notices' (quarterly, SQL 47) after a reviewed load.
+
+    The recurring ETL never runs this source; the watchdog reminds when it is due.
+    A failure here does not undo the load, so it is reported, not raised.
+    """
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        from run_recurring_etl import mark_source_refreshed
+        mark_source_refreshed('school-notices')
+    except Exception as error:  # the data is already written
+        print(f'etl_schedules school-notices not updated: {error}')
 
 
 if __name__ == '__main__':

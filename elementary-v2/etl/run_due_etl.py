@@ -20,6 +20,7 @@ if __package__ in (None, ""):  # `python etl/run_due_etl.py`
 from etl.fetch_schoolinfo_2026 import build_scopes, scope_slug
 from etl.region_registry import CAPITAL_REGIONS, load_registry
 
+import etl_write_diff as diff
 import run_recurring_etl as recurring
 import upload_operational_masters as uploader
 
@@ -39,6 +40,16 @@ SOURCE_GROUPS = {
     # Disabled by SQL 27 until the deterministic linkage gate passes.
     "transaction": {"molit-apartment-trade"},
 }
+# Sources in etl_schedules that no recurring run executes: a person refreshes them
+# (school notices: 방과후·맞춤형 시간대 and 하교 예상 from 가정통신문 and 공시 문서,
+# extracted and reviewed by hand, loaded by load_school_afterschool.py and
+# load_school_day_estimates.py, which move the due date on --apply). The watchdog
+# turns a due one into a reminder instead of a failure.
+MANUAL_SOURCES = {"school-notices"}
+# Groups that rebuild every production scope. Run together when both are due, one
+# build per scope serves both: each scope build rebuilds the apartment and school
+# masters whichever group asked for it.
+SCOPE_GROUPS = ("apartment", "school")
 
 
 def parse_timestamp(value: str | None) -> datetime | None:
@@ -48,12 +59,13 @@ def parse_timestamp(value: str | None) -> datetime | None:
 
 
 KST = timezone(timedelta(hours=9))
-# A monthly source is due from the 1st (run_recurring_etl.next_due_after), but the
-# workflow now starts every day, and the Windows task that geocodes new academy
+# A monthly-cadence source (every N months) is due from the 1st of its month
+# (run_recurring_etl.next_due_after), but the workflow also starts on Mondays, and
+# the Windows task that geocodes new academy
 # addresses, rebuilds the apartment supplement and copies the shuttle register to
 # Storage runs on the 1st at 21:00 KST. Starting before it would build this month
 # from last month's copies, so a monthly source waits for 03:00 KST on the 2nd,
-# which is where the monthly cron used to start.
+# which is where the workflow's monthly start is.
 MONTHLY_START_DAY = 2
 MONTHLY_START_HOUR_KST = 3
 
@@ -89,6 +101,12 @@ def print_schedules(schedules: list[dict[str, Any]], now: datetime) -> None:
             f"last_success={row.get('last_success_at')} next_due={row.get('next_due_at')} "
             f"runs_from={due_at.isoformat() if due_at else None} -> {state}"
         )
+
+
+def scope_passes(groups: list[str]) -> list[str]:
+    """The scope builds a run makes: 'apartment+school' once when both are due."""
+    due = [name for name in SCOPE_GROUPS if name in groups]
+    return ["+".join(due)] if due else []
 
 
 def due_groups(url: str, key: str, forced: set[str], now: datetime | None = None) -> list[str]:
@@ -302,15 +320,17 @@ def capital_scope() -> list[str]:
 def build_manifest(group: str, regions: list[str], slug: str) -> Path:
     """One manifest per scope, because Schoolinfo is collected per scope."""
     base = json.loads(BASE_MANIFEST.read_text(encoding="utf-8"))
-    if group == "apartment":
-        snapshots = collect_apartment()
-    else:
-        snapshots = collect_school(None if slug == "capital" else regions)
+    domains = group.split("+")
+    snapshots = []
+    if "apartment" in domains:
+        snapshots += collect_apartment()
+    if "school" in domains:
+        snapshots += collect_school(None if slug == "capital" else regions)
     manifest = {
         "pipeline_name": base["pipeline_name"],
         "pipeline_version": base["pipeline_version"],
         "retention_days": base["retention_days"],
-        "scope": {"regions": regions, "domains": [group]},
+        "scope": {"regions": regions, "domains": domains},
         "snapshots": snapshots,
     }
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
@@ -478,12 +498,32 @@ RECLAIM_TABLES = (
 )
 
 
+def live_row_counts(url: str, key: str, tables: list[str]) -> dict[str, int]:
+    sizes = {}
+    for table in tables:
+        try:
+            sizes[table] = uploader.table_count(url, key, table)
+        except Exception as error:  # unknown size: tables_to_reclaim then rewrites it
+            print(f"row count for {table} unavailable: {str(error)[:200]}")
+    return sizes
+
+
 def reclaim_space(url: str, key: str) -> None:
     # 2026-11-06: one apply grew the database by about 75 MB without adding rows,
-    # past the 500 MB plan limit. Rewrite each table the run touched (SQL 42).
+    # past the 500 MB plan limit. SQL 42 rewrites a table to give that back.
+    # Since 2026-12 an apply writes only changed rows (etl_write_diff), so most
+    # tables have little to give back and a rewrite would cost more than it frees
+    # (CLUSTER writes the whole table again and locks it). Only a table whose rows
+    # written this run reach RECLAIM_MIN_SHARE of its size is rewritten.
     # A table that fails, usually on its lock timeout, is skipped, not retried.
-    freed = 0
+    writes = diff.load_writes()
+    written = [table for table in RECLAIM_TABLES if writes.get(table, 0) > 0]
+    chosen = diff.tables_to_reclaim(writes, live_row_counts(url, key, written), RECLAIM_TABLES)
     for table in RECLAIM_TABLES:
+        if table not in chosen:
+            print(f"space reclaim not needed for {table}: {writes.get(table, 0):,} rows written")
+    freed = 0
+    for table in chosen:
         try:
             rows = recurring.request_json(
                 url, key, "POST", "/rest/v1/rpc/reclaim_etl_table_space", {"p_table": table}, timeout=240
@@ -497,8 +537,8 @@ def reclaim_space(url: str, key: str) -> None:
         if rows:
             change = int(rows[0]["bytes_before"]) - int(rows[0]["bytes_after"])
             freed += change
-            print(f"reclaimed {table}: {change / 1024 / 1024:,.1f} MB")
-    print(f"space reclaim complete: {freed / 1024 / 1024:,.1f} MB")
+            print(f"reclaimed {table}: {change / 1024 / 1024:,.1f} MB ({writes.get(table, 0):,} rows written)")
+    print(f"space reclaim complete: {freed / 1024 / 1024:,.1f} MB from {len(chosen)} of {len(RECLAIM_TABLES)} tables")
 
 
 def execute_group(
@@ -564,6 +604,10 @@ def main() -> None:
     parser.add_argument("--force", action="append", choices=("apartment", "school", "academy", "transaction", "all"), default=[])
     parser.add_argument("--max-attempts", type=int, default=3)
     parser.add_argument("--retry-delay-seconds", type=int, default=300)
+    parser.add_argument(
+        "--github-output", type=Path,
+        help="due check only: write due=true|false and groups=… to this file ($GITHUB_OUTPUT) and stop",
+    )
     args = parser.parse_args()
     if not 1 <= args.max_attempts <= 5:
         raise ValueError("max-attempts must be between 1 and 5")
@@ -572,11 +616,17 @@ def main() -> None:
 
     url, key = uploader.credentials()
     groups = due_groups(url, key, set(args.force))
+    if args.github_output:
+        # The workflow's first step: one read of etl_schedules, so a start with
+        # nothing due skips restoring inputs and installing anything.
+        with args.github_output.open("a", encoding="utf-8") as handle:
+            handle.write(f"due={'true' if groups else 'false'}\ngroups={','.join(groups)}\n")
+        print("due groups: " + (", ".join(groups) or "none"))
+        return
     if not groups:
-        # The workflow starts every day, and most days nothing is due. Write
-        # nothing then: maintenance and the space reclaim (SQL 42 rewrites eleven
-        # tables) follow every apply below, and the realm guard follows every
-        # academy refresh, so a quiet day has nothing for them to do.
+        # Most starts (every Monday) find nothing due. Write nothing then:
+        # maintenance and the space reclaim follow every apply below, and the realm
+        # guard follows every academy refresh, so a quiet start has nothing to do.
         print("no ETL source groups are due; nothing to collect or write")
         return
     print("due source groups: " + ", ".join(groups))
@@ -586,13 +636,16 @@ def main() -> None:
         print("read-only due check complete; pass --apply to collect and update, or --rehearse to dry-run it")
         return
     with RunLock():
+        if args.apply:
+            # What this run writes, table by table, for reclaim_space at the end.
+            diff.reset_ledger()
         # The capital runs as one scope, as it always has; every region promoted
         # since then runs as its own (or with the neighbours it shares zones
         # with), because Schoolinfo is collected per scope and each wave must
         # stay separately attributable.
         for regions, slug in production_scopes():
             ensure_schoolinfo(regions, slug)
-        scope_groups = [name for name in groups if name not in {"academy", "transaction"}]
+        scope_groups = scope_passes(groups)
         if scope_groups:
             # Any scope build rebuilds the apartment master, not only the
             # apartment group: without K-apt it cannot build, and without the
@@ -600,7 +653,7 @@ def main() -> None:
             # deletes as stale (under the 10% cap: 851 of 20,000+ in 2026-12).
             ensure_kapt()
             restore_apartment_supplement(url, key)
-        for group in (name for name in groups if name not in {"academy", "transaction"}):
+        for group in scope_groups:
             for regions, slug in production_scopes():
                 execute_group(
                     group, args.apply, args.max_attempts, args.retry_delay_seconds, regions, slug

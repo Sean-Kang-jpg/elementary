@@ -30,7 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from run_academy_refresh import credentials, fetch_all, rest  # noqa: E402
-from upload_operational_masters import refresh_serving  # noqa: E402
+from run_recurring_etl import refresh_serving_changes  # noqa: E402
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -91,7 +91,7 @@ def main() -> None:
 
     run("etl/issue_apartment_public_keys.py", "--from-serving", "--registry", str(REGISTRY), "--apply")
     run("etl/upload_apartment_public_keys.py", "--registry", str(REGISTRY), "--apply")
-    rows = refresh_serving(url, key)
+    rows = refresh_serving_changes(url, key)["total"]
     missing = keyless(url, key)
     print(f"serving refreshed: {rows:,} rows; complexes without a key: {missing}")
     if missing:

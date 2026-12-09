@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import sys
+import tempfile
 import unittest
 import urllib.parse
 from datetime import datetime, timedelta, timezone
@@ -12,11 +13,20 @@ from unittest.mock import ANY, call, patch
 ETL_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ETL_DIR))
 
+import etl_write_diff as diff  # noqa: E402
 import run_due_etl as due  # noqa: E402
 import run_recurring_etl as recurring  # noqa: E402
 
 
 class RecurringSafetyTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # Every writer appends to the write ledger; keep it out of etl/runtime.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        ledger = patch.object(diff, "LEDGER_PATH", Path(folder.name) / "writes.jsonl")
+        ledger.start()
+        self.addCleanup(ledger.stop)
+
     def test_pre_refresh_failure_does_not_replace_serving(self) -> None:
         manifest = {
             "pipeline_name": "test",
@@ -32,10 +42,11 @@ class RecurringSafetyTests(unittest.TestCase):
             patch.object(recurring.uploader, "credentials", return_value=("https://example.test", "key")),
             patch.object(recurring, "create_run", return_value="run-1"),
             patch.object(recurring, "archive_snapshots"),
+            patch.object(recurring, "rows_to_write", side_effect=lambda url, key, loaded, regions: loaded),
             patch.object(recurring, "stage_rows", side_effect=RuntimeError("controlled failure")),
             patch.object(recurring, "mark_snapshots"),
             patch.object(recurring.uploader, "finish_etl_run") as finish_run,
-            patch.object(recurring.uploader, "refresh_serving") as refresh_serving,
+            patch.object(recurring, "refresh_serving_changes") as refresh_serving,
             patch.object(recurring, "purge_staging") as purge,
         ):
             with self.assertRaisesRegex(RuntimeError, "controlled failure"):
@@ -48,7 +59,8 @@ class RecurringSafetyTests(unittest.TestCase):
         # A failed run must not leave its staged rows behind.
         purge.assert_called_once_with("https://example.test", "key", "run-1")
 
-    def apartment_run(self, remote: dict[str, set[tuple[str, ...]]], events: list[str]):
+    def apartment_run(self, remote: dict[str, set[tuple[str, ...]]], events: list[str],
+                      changed: bool = True, serving_rows: int = 3):
         manifest = {
             "pipeline_name": "test",
             "pipeline_version": "test-v1",
@@ -77,6 +89,12 @@ class RecurringSafetyTests(unittest.TestCase):
             patch.object(recurring.uploader, "credentials", return_value=("https://example.test", "key")),
             patch.object(recurring, "create_run", return_value="run-1"),
             patch.object(recurring, "archive_snapshots"),
+            patch.object(
+                recurring, "rows_to_write",
+                side_effect=lambda url, key, loaded, regions: (
+                    loaded if changed else [(table, keys, []) for table, keys, _ in loaded]
+                ),
+            ),
             patch.object(recurring, "stage_rows"),
             patch.object(recurring, "mark_snapshots"),
             patch.object(recurring, "purge_staging"),
@@ -92,10 +110,12 @@ class RecurringSafetyTests(unittest.TestCase):
             ),
             patch.object(
                 recurring.uploader, "region_count",
-                side_effect=lambda url, key, table, region: 3 if table == "school_apartment_serving" else counts[table],
+                side_effect=lambda url, key, table, region: (
+                    serving_rows if table == "school_apartment_serving" else counts[table]
+                ),
             ),
             patch.object(
-                recurring.uploader, "refresh_serving", side_effect=lambda url, key: events.append("refresh")
+                recurring, "refresh_serving_changes", side_effect=lambda url, key: events.append("refresh")
             ),
             patch.object(
                 recurring, "remote_scope_keys",
@@ -129,6 +149,54 @@ class RecurringSafetyTests(unittest.TestCase):
                 "delete apartment_complex_master 1",
             ],
         )
+
+    def test_an_unchanged_scope_writes_nothing_and_keeps_serving(self) -> None:
+        events: list[str] = []
+        remote = {
+            "apartment_complex_master": {(f"KAPT:{n}",) for n in range(20)},
+            "apartment_assignment_units": {("A1",)},
+            "apartment_assignment_schools": {("A1", f"S{n}") for n in range(20)},
+        }
+        manifest, loaded, patches = self.apartment_run(remote, events, changed=False)
+        with contextlib.ExitStack() as stack:
+            for item in patches:
+                stack.enter_context(item)
+            recurring.apply_run(manifest, loaded, 100, False, "scheduled", 1)
+        self.assertEqual(events, [])
+        self.assertEqual(diff.load_writes(), {})
+
+    def test_an_unchanged_scope_still_refreshes_a_serving_that_is_off(self) -> None:
+        events: list[str] = []
+        remote = {
+            "apartment_complex_master": {(f"KAPT:{n}",) for n in range(20)},
+            "apartment_assignment_units": {("A1",)},
+            "apartment_assignment_schools": {("A1", f"S{n}") for n in range(20)},
+        }
+        # Serving holds 2 rows for the scope, the build expects 3: refreshed, then still off.
+        manifest, loaded, patches = self.apartment_run(remote, events, changed=False, serving_rows=2)
+        with contextlib.ExitStack() as stack:
+            for item in patches:
+                stack.enter_context(item)
+            with self.assertRaisesRegex(RuntimeError, "serving rows"):
+                recurring.apply_run(manifest, loaded, 100, False, "scheduled", 1)
+        self.assertEqual(events, ["refresh"])
+
+    def test_changed_rows_are_counted_in_the_ledger(self) -> None:
+        events: list[str] = []
+        remote = {
+            "apartment_complex_master": {(f"KAPT:{n}",) for n in range(20)} | {("APT:OLD",)},
+            "apartment_assignment_units": {("A1",)},
+            "apartment_assignment_schools": {("A1", f"S{n}") for n in range(20)},
+        }
+        manifest, loaded, patches = self.apartment_run(remote, events)
+        with contextlib.ExitStack() as stack:
+            for item in patches:
+                stack.enter_context(item)
+            recurring.apply_run(manifest, loaded, 100, False, "scheduled", 1)
+        writes = diff.load_writes()
+        self.assertEqual(writes["apartment_complex_master"], 21)  # 20 upserted + 1 stale deleted
+        self.assertEqual(writes["apartment_assignment_schools"], 20)
+        self.assertEqual(writes["etl_staging_rows"], 2 * (20 + 1 + 20))
 
     def test_large_stale_share_stops_before_any_write(self) -> None:
         events: list[str] = []
@@ -191,17 +259,54 @@ class RecurringSafetyTests(unittest.TestCase):
                 raise RuntimeError("POST /rest/v1/rpc/reclaim_etl_table_space: HTTP 500: lock timeout")
             return [{"bytes_before": 3 * 1024 * 1024, "bytes_after": 1024 * 1024}]
 
-        with patch.object(due.recurring, "request_json", side_effect=reply):
+        for table in due.RECLAIM_TABLES:
+            diff.record_writes(table, 10)
+        with (
+            patch.object(due.recurring, "request_json", side_effect=reply),
+            patch.object(due.uploader, "table_count", return_value=10),
+        ):
             with contextlib.redirect_stdout(None):
                 due.reclaim_space("u", "k")
         self.assertEqual(tuple(tables), due.RECLAIM_TABLES)
 
     def test_reclaim_space_stops_before_sql_42(self) -> None:
         missing = RuntimeError("POST /rest/v1/rpc/reclaim_etl_table_space: HTTP 404: PGRST202")
-        with patch.object(due.recurring, "request_json", side_effect=missing) as request:
+        diff.record_writes("school_master", 10)
+        diff.record_writes("academy_address_serving", 10)
+        with (
+            patch.object(due.recurring, "request_json", side_effect=missing) as request,
+            patch.object(due.uploader, "table_count", return_value=10),
+        ):
             with contextlib.redirect_stdout(None):
                 due.reclaim_space("u", "k")
         request.assert_called_once()
+
+    def test_reclaim_space_rewrites_only_tables_a_run_churned(self) -> None:
+        # 2,000 of 78,000 academy addresses changed: autovacuum's business, not a rewrite.
+        # Serving rebuilt in full (before SQL 48) and staging always qualify.
+        diff.record_writes("academy_address_serving", 2_000)
+        diff.record_writes("school_apartment_serving", 2 * 48_900)
+        diff.record_writes("etl_staging_rows", 600)
+        sizes = {"academy_address_serving": 78_000, "school_apartment_serving": 48_900, "etl_staging_rows": 0}
+        tables: list[str] = []
+
+        def reply(url, key, method, path, payload=None, prefer=None, timeout=60):
+            tables.append(payload["p_table"])
+            return [{"bytes_before": 2, "bytes_after": 1}]
+
+        with (
+            patch.object(due.recurring, "request_json", side_effect=reply),
+            patch.object(due.uploader, "table_count", side_effect=lambda url, key, table: sizes[table]),
+        ):
+            with contextlib.redirect_stdout(None):
+                due.reclaim_space("u", "k")
+        self.assertEqual(tables, ["etl_staging_rows", "school_apartment_serving"])
+
+    def test_reclaim_space_does_nothing_after_a_quiet_apply(self) -> None:
+        with patch.object(due.recurring, "request_json") as request:
+            with contextlib.redirect_stdout(None):
+                due.reclaim_space("u", "k")
+        request.assert_not_called()
 
     def test_delete_keys_rejects_partial_batch(self) -> None:
         with patch.object(recurring, "request_json", return_value=[]):

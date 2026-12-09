@@ -1,12 +1,20 @@
 name: Recurring ETL
 
-# Starts every day; etl_schedules decides what is due (decided 2026-12-03, 강비서 #52).
-# A source's cadence lives in its etl_schedules row, not here: K-apt and the academy
-# layer are monthly, Schoolinfo annual. A monthly source becomes due on the 1st but
-# waits until 03:00 KST on the 2nd, after the Windows task's uploads
-# (run_due_etl.effective_due). Most days nothing is due and the run writes nothing.
-# A day GitHub skips or delays, or a run that fails, is picked up by the next day's
-# start, because next_due_at only moves after a source succeeds.
+# Starts on the 2nd of each month and every Monday, 03:15 KST; etl_schedules decides
+# what is due (per-source cadence, owner decision 2026-12-09, SQL 47):
+#   school (Schoolinfo basic + grade)  every 6 months - June and December
+#   apartment (K-apt)                  every 6 months - June and December, built
+#                                      together with school in one pass per scope
+#   academy (NEIS + sports permits)    monthly
+#   school notices (가정통신문)          quarterly, refreshed by hand; the watchdog reminds
+# A monthly-cadence source becomes due on the 1st of its month but waits until 03:00
+# KST on the 2nd, after the Windows task's uploads (run_due_etl.effective_due). The
+# 2nd's start runs it; the Monday start picks up a 2nd GitHub skipped, delayed or
+# that failed, because next_due_at only moves after a source succeeds. A daily start
+# (2026-12-03 to 12-09) was dropped: no source changes more often than monthly, and
+# a week's wait for a retry is fine at these cadences.
+# The first step reads etl_schedules once; when nothing is due the job stops there,
+# without restoring inputs or writing anything.
 #
 # A manual run defaults to a rehearsal - collect, build and validate every scope
 # with no database writes, and report the rows an apply would delete as stale.
@@ -14,8 +22,10 @@ name: Recurring ETL
 
 on:
   schedule:
-    # 18:15 UTC = 03:15 KST, every day.
-    - cron: "15 18 * * *"
+    # 18:15 UTC on the 1st = 03:15 KST on the 2nd.
+    - cron: "15 18 1 * *"
+    # 18:15 UTC on Sunday = 03:15 KST on Monday: catch-up for a missed or failed 2nd.
+    - cron: "15 18 * * 0"
   workflow_dispatch:
     inputs:
       mode:
@@ -62,11 +72,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check what is due
+        # One read of etl_schedules. A forced or rehearsed manual run always goes on.
+        id: due
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "due=true" >> "$GITHUB_OUTPUT"; echo "manual run: no due check"; exit 0
+          fi
+          python etl/run_due_etl.py --github-output "$GITHUB_OUTPUT"
       - name: Hold automatic writes while a failure is unresolved
-        # A failed scheduled apply is retried by the next day's start. After two
-        # failed days in a row it stops writing until someone closes the issue.
+        # A failed scheduled apply is retried by the next start (the next Monday).
+        # After two failed scheduled runs it stops writing until someone closes the issue.
         id: hold
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' && steps.due.outputs.due == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -83,8 +101,10 @@ jobs:
           fi
       - name: Install the one non-stdlib dependency
         # pyproj converts sports-dojo permit coordinates (TM grid) to WGS84.
+        if: steps.due.outputs.due == 'true'
         run: python -m pip install --quiet pyproj
       - name: Restore reviewed inputs for every scope
+        if: steps.due.outputs.due == 'true'
         run: >
           python etl/prepare_portable_inputs.py
           --manifest etl/recurring_inputs_manifest.json
@@ -93,11 +113,12 @@ jobs:
       - name: Check materialized reviewed inputs
         # Verify the files builders will read, after archive verification/copy.
         # Use only the recurring contract; local legacy/academy inputs are separate.
+        if: steps.due.outputs.due == 'true'
         run: |
           mkdir -p etl/runtime
           python -m etl.pivot_input_preflight --manifest etl/recurring_inputs_manifest.json > etl/runtime/recurring_input_preflight.json
       - name: Run due ETL groups
-        if: steps.hold.outputs.hold != 'true'
+        if: steps.due.outputs.due == 'true' && steps.hold.outputs.hold != 'true'
         env:
           MODE: ${{ github.event_name == 'schedule' && 'apply' || inputs.mode }}
           FORCE: ${{ inputs.force || 'none' }}
@@ -107,7 +128,7 @@ jobs:
           if [ "$FORCE" != "none" ]; then args+=(--force "$FORCE"); fi
           python etl/run_due_etl.py "${args[@]}"
       - name: Keep the run's reports
-        if: always()
+        if: always() && steps.due.outputs.due == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: recurring-etl-reports
@@ -128,7 +149,7 @@ jobs:
           JOB_STATUS: ${{ job.status }}
         run: |
           body="정기 ETL(Actions)이 끝나지 못했습니다(${JOB_STATUS}). 실행 로그: $RUN_URL
-          지난 데이터는 그대로 남아 있습니다. 예약 실행은 다음 날 03:15 KST에 한 번 더 시도하고, 이틀 연속 실패하면 이 이슈가 닫힐 때까지 쓰지 않습니다.
+          지난 데이터는 그대로 남아 있습니다. 예약 실행은 다음 월요일 03:15 KST에 한 번 더 시도하고, 예약 실행이 두 번 연속 실패하면 이 이슈가 닫힐 때까지 쓰지 않습니다.
           원인을 고친 뒤 workflow_dispatch(apply)로 다시 돌리고 이 이슈를 닫으세요."
           gh label create etl-failure --repo "$GITHUB_REPOSITORY" --color B60205 \
             --description "정기 ETL 실패" 2>/dev/null || true

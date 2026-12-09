@@ -51,6 +51,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import academy_institutions  # noqa: E402
+import etl_write_diff as diff  # noqa: E402
 import run_recurring_etl as recurring  # noqa: E402
 from build_academy_proximity_snapshot import NEW_DONGS, PRIOR_DONGS  # noqa: E402
 from region_registry import load_registry  # noqa: E402
@@ -354,19 +355,41 @@ def upsert_batch(url: str, key: str, table: str, rows: list[dict[str, Any]]) -> 
         upsert_batch(url, key, table, rows[middle:])
 
 
+def changed_only(url: str, key: str, table: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The build's new or changed rows; all of them if production cannot be read.
+
+    2026-12-02 upserted 203,000 academy rows for about 2,000 real changes. A row
+    whose only difference is its source_as_of/updated_at stamp is not rewritten,
+    so those columns now mean "last changed", not "last seen".
+    """
+    if not rows:
+        return rows
+    keys = TABLES[table]
+    columns = diff.compared_columns(rows)
+    try:
+        live = diff.fetch_live_rows(lambda path: rest(url, key, "GET", path), table, keys, columns)
+    except RuntimeError as error:
+        print(f"could not read live {table} ({str(error)[:200]}); writing all {len(rows):,} rows", flush=True)
+        return rows
+    return diff.changed_rows(rows, keys, live)
+
+
 def apply_build(url: str, key: str, build, plan: dict[str, Any], as_of: str) -> None:
     now = datetime.now().astimezone().isoformat()
     # Write everything new first, then remove what the build no longer has, so a
     # failure part-way leaves extra rows rather than missing ones.
     for table, rows in build.items():
+        values = changed_only(url, key, table, list(rows.values()))
         values = [{**row, "source_as_of": as_of, "updated_at": now} if table == "academy_address_serving"
-                  else {**row, "updated_at": now} for row in rows.values()]
+                  else {**row, "updated_at": now} for row in values]
         for start in range(0, len(values), BATCH):
             upsert_batch(url, key, table, values[start:start + BATCH])
-        print(f"upserted {table}: {len(values):,}", flush=True)
+        diff.record_writes(table, len(values))
+        print(f"upserted {table}: {len(values):,} of {len(rows):,} new or changed", flush=True)
     for table in ("apartment_academy_summary", "apartment_academy_origin_points", "academy_address_serving"):
         removed = [tuple(identity) for identity in plan["tables"][table]["removed_keys"]]
         delete_keys(url, key, table, removed)
+        diff.record_writes(table, len(removed))
         print(f"deleted {table}: {len(removed):,}", flush=True)
     for table, rows in build.items():
         remote = table_count(url, key, table)
