@@ -673,10 +673,17 @@ def main() -> None:
         if not args.apply:
             # Read only: how many rows an apply would upsert (etl_write_diff).
             report["plan"]["rows_to_write"] = {}
+            report["plan"]["changed_columns"] = {}
             for table, rows in build.items():
-                changed = len(changed_only(url, key, table, list(rows.values())))
+                values = list(rows.values())
+                keys = TABLES[table]
+                live = diff.fetch_live_rows(lambda path: rest(url, key, "GET", path), table, keys,
+                                            diff.compared_columns(values))
+                changed = len(diff.changed_rows(values, keys, live))
                 report["plan"]["rows_to_write"][table] = [changed, len(rows)]
+                report["plan"]["changed_columns"][table] = diff.explain_changes(values, keys, live)
                 print(f"{table}: {changed:,} of {len(rows):,} rows new or changed", flush=True)
+                print(json.dumps(report["plan"]["changed_columns"][table], ensure_ascii=False)[:3000], flush=True)
             report["result"] = "rehearsed; nothing written"
             return
 

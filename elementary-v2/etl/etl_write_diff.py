@@ -133,6 +133,89 @@ def changed_rows(
     return changed
 
 
+def explain_changes(
+    rows: Iterable[dict[str, Any]],
+    keys: tuple[str, ...],
+    live: dict[tuple[str, ...], dict[str, Any]],
+    ignore: Iterable[str] = STAMP_COLUMNS,
+    samples: int = 3,
+) -> dict[str, Any]:
+    """Why rows count as changed: per column, how many rows differ there.
+
+    For list columns it also counts the rows whose list holds the same items in
+    another order, and for lists of objects which item fields differ. Read only;
+    the rehearsal report carries it so a large "changed" count can be explained.
+    """
+    skip = set(ignore)
+    missing = 0
+    columns: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        current = live.get(row_identity(row, keys))
+        if current is None:
+            missing += 1
+            continue
+        for column, value in row.items():
+            if column in skip:
+                continue
+            if column in current and column_equal(column, value, current[column]):
+                continue
+            entry = columns.setdefault(column, {"rows": 0, "same_items_other_order": 0, "item_fields": {}, "samples": []})
+            entry["rows"] += 1
+            old = current.get(column)
+            new, old = _decoded(value), _decoded(old)
+            if isinstance(new, list) and isinstance(old, list):
+                if _same_items(new, old):
+                    entry["same_items_other_order"] += 1
+                for field in _differing_item_fields(new, old):
+                    entry["item_fields"][field] = entry["item_fields"].get(field, 0) + 1
+            if len(entry["samples"]) < samples:
+                entry["samples"].append({
+                    "key": list(row_identity(row, keys)),
+                    "built": json.dumps(new, ensure_ascii=False, sort_keys=True, default=str)[:400],
+                    "live": json.dumps(old, ensure_ascii=False, sort_keys=True, default=str)[:400],
+                })
+    return {"missing_live": missing, "columns": dict(sorted(columns.items(), key=lambda item: -item[1]["rows"]))}
+
+
+def _decoded(value: Any) -> Any:
+    if isinstance(value, str) and value[:1] in "[{":
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def _same_items(new: list, old: list) -> bool:
+    return sorted(map(_canonical, new)) == sorted(map(_canonical, old))
+
+
+def _differing_item_fields(new: list, old: list) -> set[str]:
+    """Fields that differ between items matched by "key" (or "name"), plus added/removed."""
+    def index(items: list) -> dict[str, dict]:
+        found = {}
+        for item in items:
+            if isinstance(item, dict):
+                found[str(item.get("key") or item.get("name"))] = item
+        return found
+    left, right = index(new), index(old)
+    fields = set()
+    if left.keys() - right.keys():
+        fields.add("(item added)")
+    if right.keys() - left.keys():
+        fields.add("(item removed)")
+    for identity in left.keys() & right.keys():
+        a, b = left[identity], right[identity]
+        for field in a.keys() | b.keys():
+            if field not in a or field not in b or not values_equal(a[field], b[field]):
+                fields.add(field)
+    return fields
+
+
 def compared_columns(rows: list[dict[str, Any]], ignore: Iterable[str] = STAMP_COLUMNS) -> list[str]:
     skip = set(ignore)
     columns: dict[str, None] = {}
