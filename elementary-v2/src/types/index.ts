@@ -1,3 +1,4 @@
+import type { FeeDisclosure } from '../utils/feeDisclosure'
 // 🏫 학교 관련 타입 (ETL 데이터 구조 기반)
 export interface School {
   // 기본 정보
@@ -215,6 +216,8 @@ export interface AcademyAddress {
     shuttle_registered?: boolean
     /** School levels the NEIS course list names (etl/academy_levels.py: lower, elem, preschool, secondary, adult). Absent when it names none. */
     levels?: string[]
+    /** 교육청 신고 교습비 중 이름에 기간이 적힌 항목과 기준일(etl/academy_fees.py). 없으면 공시가 없거나 기간을 알 수 없는 것. */
+    fees?: FeeDisclosure
     /** 학원 제공 · 어디초 확인(SQL 45). 학교 상세가 이 학교 기준으로 붙인다. 공개 목록 자체에는 없다. */
     partner?: { servesSchool: boolean; hasClasses: boolean }
   }>

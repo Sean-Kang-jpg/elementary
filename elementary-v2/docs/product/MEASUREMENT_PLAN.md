@@ -523,6 +523,15 @@ Claude의 API 통합 검토 항목으로 남긴다(이번 문서 카드에서 �
 
 볼 것: 배지 붙은 기관(`badges` ≠ `none`)의 `click_provider` 비율이 같은 위치의 배지 없는 기관보다 높은지.
 
+2026-12-09 추가(교육청 신고 교습비, `docs/research/academy-fees/FEE_DISCLOSURE_SAMPLE_20261209.md`):
+
+| 이벤트 | 언제 | 매개변수 |
+| --- | --- | --- |
+| `view_nearby_providers` | (기존) | `fees` 추가 — 교습비가 보이는 기관 수 |
+| `open_provider_fees` | 주변 기관 목록에서 '교육청 신고 교습비'를 펼칠 때(지도 기관 상세는 측정 안 함) | `school_id`, `position`, `rank`, `fee_items`(보이는 항목 수) |
+
+금액·항목 이름은 보내지 않는다. 볼 것: 교습비가 보이는 기관의 `click_provider` 비율이 같은 순위의 다른 기관과 다른지.
+
 
 ### 홈 첫 화면 버튼·미리보기 그림 (2026-11-29)
 

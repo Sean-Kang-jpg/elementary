@@ -1655,3 +1655,19 @@ button.apartment-card:hover {
 .map-academy-icon[aria-expanded='true'],
 .map-academy-icon[aria-pressed='true'] { border-color: #e8664f; background: #fff0eb; color: #c94f3a; }
 .map-academy-icon:focus-visible { outline: 2px solid #c94f3a; outline-offset: 2px; }
+
+/* 교육청 신고 교습비(2026-12-09, utils/feeDisclosure.ts). 접힌 한 줄로 두고 열면 항목·기준일·안내를 함께 보인다. */
+.fee-disclosure { border: 1px solid #e4e7ec; border-radius: 8px; background: #fcfcfd; font-size: 12px; color: #344054; }
+.fee-disclosure summary { display: flex; list-style: none; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 36px; padding: 6px 10px; cursor: pointer; font-weight: 600; }
+.fee-disclosure summary:focus-visible { outline: 2px solid #c94f3a; outline-offset: 2px; }
+.fee-disclosure summary::-webkit-details-marker { display: none; }
+.fee-disclosure__date { color: #667085; font-weight: 400; }
+.fee-disclosure__toggle { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; color: #475467; font-weight: 400; }
+.fee-disclosure__toggle svg { transition: transform 0.15s; }
+.fee-disclosure[open] .fee-disclosure__toggle svg { transform: rotate(180deg); }
+.fee-disclosure ul { margin: 0; padding: 0 10px; list-style: none; }
+.fee-disclosure li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid #f2f4f7; }
+.fee-disclosure__name { min-width: 0; overflow-wrap: anywhere; }
+.fee-disclosure__amount { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+.fee-disclosure__note { margin: 0; padding: 4px 10px 6px; color: #667085; font-size: 11px; line-height: 1.45; }
+.fee-disclosure__note + .fee-disclosure__note { padding-top: 0; }
