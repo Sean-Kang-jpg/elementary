@@ -684,7 +684,9 @@ def main() -> None:
                 report["plan"]["rows_to_write"][table] = [changed, len(rows)]
                 report["plan"]["changed_columns"][table] = diff.explain_changes(values, keys, live)
                 print(f"{table}: {changed:,} of {len(rows):,} rows new or changed", flush=True)
-                print(json.dumps(report["plan"]["changed_columns"][table], ensure_ascii=False)[:3000], flush=True)
+                columns = report["plan"]["changed_columns"][table]["columns"]
+                print("  differing columns: " + (", ".join(f"{name} {entry['rows']:,}" for name, entry in columns.items()) or "none"),
+                      flush=True)
         if plan["blocked_regions"]:
             # After the rehearsal's counts, so a blocked rehearsal still says what an apply would write.
             raise RuntimeError(f"regions would shrink more than {SHRINK_LIMIT:.0%}: {', '.join(plan['blocked_regions'])}")
