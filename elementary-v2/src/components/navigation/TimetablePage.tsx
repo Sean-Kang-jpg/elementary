@@ -21,7 +21,6 @@ import '../../styles/timetable-gap-map.css'
 import { UNSPECIFIED_SCHOOL } from '../../utils/schedule/standalone'
 import SchoolSelection from '../search/SchoolSelection'
 import GapMapExample from './GapMapExample'
-import { typeTestPath } from '../../utils/typeTest'
 import { funnelMeasurement, trackDisplayedScreen } from '../../utils/analytics'
 
 interface TimetablePageProps {
@@ -203,7 +202,6 @@ export default function TimetablePage({
         <div className="gap-start__links">
           <button type="button" className="timetable-manual-start" onClick={() => setManualOpen(true)}>학교 없이 직접 짜기 →</button>
           <a href={VIEW_PATHS.map} onClick={(event) => followLink(event, VIEW_PATHS.map, onNavigate)}>배정 학교 찾기</a>
-          <a href={typeTestPath('timetable', schoolId)}>우리 집 오후 유형 테스트</a>
         </div>
         <GapMapExample />
       </div>

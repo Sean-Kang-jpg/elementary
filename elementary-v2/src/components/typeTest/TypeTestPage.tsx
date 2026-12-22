@@ -5,14 +5,15 @@ import { initAnalytics, trackPageView } from '../../utils/analytics'
 import { readProfile } from '../../utils/profile'
 import { readProfileTypeResult, saveProfileTypeResult } from '../../utils/typeTestProfile'
 import { typeReturnAnswer } from '../../utils/schedule/typePresets'
-import { findType, scoreTypeTest, typeSharePath, typeTest, typeTestPath, type TypeResult, type TypeTestSource } from '../../utils/typeTest'
-import { trackTypeResultShare, trackTypeTestComplete, trackTypeTestStart, trackTypeTestStep } from '../../utils/typeTestAnalytics'
-import { timetablePath } from '../../utils/urlState'
+import { findType, scoreTypeTest, typeSharePath, typeTest, typeTestPath, type TypeCode, type TypeResult, type TypeTestSource } from '../../utils/typeTest'
+import { trackTypeExampleSelect, trackTypeResultShare, trackTypeTestComplete, trackTypeTestStart, trackTypeTestStep } from '../../utils/typeTestAnalytics'
+import TypeHero from './TypeHero'
+import { frontyardPath, timetablePath } from '../../utils/urlState'
 import TypeExample from './TypeExample'
 import './type-test.css'
 
 const sourceFrom = (value: string | null): TypeTestSource =>
-  value === 'home' || value === 'timetable' || value === 'guide' || value === 'my' ? value : 'link'
+  value === 'home' || value === 'timetable' || value === 'guide' || value === 'my' || value === 'frontyard' ? value : 'link'
 
 function ShareActions({ primary }: Pick<TypeResult, 'primary'>) {
   const [message, setMessage] = useState('')
@@ -69,6 +70,8 @@ export default function TypeTestPage() {
   const [answers, setAnswers] = useState<string[]>([])
   const [step, setStep] = useState(0)
   const [saveFailed, setSaveFailed] = useState(false)
+  const [viewing, setViewing] = useState<TypeCode | null>(null)
+  const [exampleSchool, setExampleSchool] = useState(schoolId)
   const completing = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const scroll = useRef<HTMLElement>(null)
@@ -76,6 +79,14 @@ export default function TypeTestPage() {
   const question = isTest && !result ? typeTest.questions[step] : undefined
   const primary = shared ?? findType(result?.primary)
   const secondary = findType(result?.secondary)
+  // 결과 화면에서 골라 본 유형. 처음에는 내 결과.
+  const viewed = (isTest && viewing && findType(viewing)) || primary
+  const isOwn = viewed?.code === primary?.code
+  const pickType = (code: TypeCode) => {
+    if (!primary || code === viewed?.code) return
+    setViewing(code)
+    trackTypeExampleSelect(primary.code, code, Boolean(exampleSchool))
+  }
   const returnStep = typeTest.questions.findIndex(item => item.id === 'return')
   const title = shared ? shared.name : typeTest.title
 
@@ -113,23 +124,29 @@ export default function TypeTestPage() {
     completing.current = true
     const saved = saveProfileTypeResult(scored)
     setSaveFailed(!saved)
+    setViewing(null)
     setResult(scored)
     if (saved) trackTypeTestComplete(scored)
   }
 
   const restart = () => {
     completing.current = false
+    setViewing(null)
     setAnswers([])
     setStep(0)
     setResult(null)
     setSaveFailed(false)
   }
 
-  return <MainLayout activeView="timetable" onNavigate={path => window.location.assign(path)}>
+  const back = source === 'my' ? { href: '/my', label: 'MY' }
+    : source === 'frontyard' ? { href: frontyardPath(schoolId), label: '배움·돌봄' }
+      : { href: timetablePath(schoolId), label: '우리집 일정' }
+
+  return <MainLayout activeView={source === 'frontyard' ? 'frontyard' : 'timetable'} onNavigate={path => window.location.assign(path)}>
     <section ref={scroll} className="app-destination app-page type-page" aria-labelledby="type-heading">
       <div className="type-inner">
-        <a className="type-back" href={source === 'my' ? '/my' : timetablePath(schoolId)}>
-          <ArrowLeft size={16} aria-hidden="true" /> {source === 'my' ? 'MY' : '우리집 일정'}
+        <a className="type-back" href={back.href}>
+          <ArrowLeft size={16} aria-hidden="true" /> {back.label}
         </a>
         {question && <div className="type-card type-quiz">
           <p className="type-kicker">{typeTest.title}</p>
@@ -145,23 +162,35 @@ export default function TypeTestPage() {
             <ArrowLeft size={16} aria-hidden="true" /> 이전 질문
           </button>}
         </div>}
-        {primary && <>
+        {primary && viewed && <>
           <article className="type-card type-result" data-type={primary.code}>
-            <p className="type-kicker">{shared ? typeTest.title : '지금 우리 집 오후 방식'}</p>
-            <h1 ref={heading} tabIndex={-1} id="type-heading">{primary.name}</h1>
-            {secondary && <p className="type-secondary">+ {secondary.name}</p>}
-            <p className="type-summary">{primary.summary}</p>
-            <dl>
-              <dt>이런 집이에요</dt><dd>{primary.description}</dd>
-              <dt>{primary.exampleLabel}</dt><dd>{primary.exampleDay}</dd>
-              <dt>먼저 확인할 것</dt><dd>{primary.firstCheck}</dd>
-              {secondary && <dd className="type-secondary-check"><strong>{secondary.name}</strong> {secondary.firstCheck}</dd>}
-            </dl>
-            {saveFailed && <p role="status">이 기기에 결과를 저장하지 못했어요.</p>}
+            <TypeHero code={primary.code} kicker={shared ? typeTest.title : '지금 우리 집 오후 방식'}>
+              <h1 ref={heading} tabIndex={-1} id="type-heading">{primary.name}</h1>
+              {secondary && <p className="type-secondary">+ {secondary.name}</p>}
+              <p className="type-summary">{primary.summary}</p>
+            </TypeHero>
             {shared && <a className="type-primary" href={typeTestPath('link', null, true)}>나도 테스트하기 <ArrowRight size={17} aria-hidden="true" /></a>}
           </article>
-          {isTest && <TypeExample primary={primary.code} initialSchool={schoolId}
+          {isTest && <nav className="type-chips" aria-label="여섯 유형 골라 보기">
+            <p>다른 유형의 하루도 골라 볼 수 있어요</p>
+            <div>{typeTest.types.map(type => <button key={type.code} type="button" aria-pressed={type.code === viewed.code}
+              data-type={type.code} onClick={() => pickType(type.code)}>
+              {type.name}{type.code === primary.code && <small>내 결과</small>}
+            </button>)}</div>
+          </nav>}
+          {isTest && <TypeExample primary={primary.code} code={viewed.code} schoolId={exampleSchool} onSchoolChange={setExampleSchool}
             entryYear={readProfile().entryYear} returnAt={typeReturnAnswer(answers[returnStep] ?? '')} />}
+          <section className="type-card type-detail" aria-labelledby="type-detail-title" data-type={viewed.code}>
+            <h2 id="type-detail-title">{isOwn ? '우리 집은 이런 오후예요' : `${viewed.name}은 이런 오후예요`}</h2>
+            {!isOwn && <p className="type-summary">{viewed.summary}</p>}
+            <dl>
+              <dt>이런 집이에요</dt><dd>{viewed.description}</dd>
+              <dt>{viewed.exampleLabel}</dt><dd>{viewed.exampleDay}</dd>
+              <dt>먼저 확인할 것</dt><dd>{viewed.firstCheck}</dd>
+              {isOwn && secondary && <dd className="type-secondary-check"><strong>{secondary.name}</strong> {secondary.firstCheck}</dd>}
+            </dl>
+            {saveFailed && <p role="status">이 기기에 결과를 저장하지 못했어요.</p>}
+          </section>
           <ShareActions key={primary.code} primary={primary.code} />
           {isTest && <button type="button" className="type-text-button type-restart" onClick={restart}>테스트 다시 하기</button>}
         </>}

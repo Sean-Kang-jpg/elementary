@@ -49,10 +49,16 @@ const LEGEND = [
  * 우리 아이 한 주의 예시(2026-11-03 사용자 요청). 실제 '주간 편집'과 같은 엔진·같은 칸 모양으로 그리되, 누르거나
  * 끌어 옮기는 동작은 없다. 학교를 고르기 전 우리집 일정과 배움·돌봄에서 무엇을 만들게 되는지 보여 준다.
  */
-export default function SampleWeek({ caption, sampleDay }: { caption?: string; sampleDay?: { weekday: Weekday; entries: ScheduleEntry[] } }) {
+export default function SampleWeek({ caption, sampleDay, label }: {
+  caption?: string
+  sampleDay?: { weekday: Weekday; entries: ScheduleEntry[] }
+  /** 시간표 위에 붙는 예시 이름(예: '학교 중심형 예시'). */
+  label?: string
+}) {
   const days = computeWeek(sampleDay?.entries ?? SAMPLE_ENTRIES, { from: 'dismissal', to: CALENDAR_END }).filter(day => !sampleDay || day.weekday === sampleDay.weekday)
   return (
-    <figure className={sampleDay ? "sample-week sample-week--day" : "sample-week"} aria-label={sampleDay ? "예시 하루 시간표" : "예시 주간 시간표"}>
+    <figure className={sampleDay ? "sample-week sample-week--day" : "sample-week"} aria-label={label ? `${label} 시간표` : sampleDay ? "예시 하루 시간표" : "예시 주간 시간표"}>
+      {label && <p className="sample-week__label"><span className="frontyard-tag frontyard-tag--sample">예시</span> {label}</p>}
       <div className="my-week-section my-week-section--week">
         <div className="my-calendar sample-week__calendar">
           <div className="my-calendar__axis" aria-hidden="true">

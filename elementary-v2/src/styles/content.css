@@ -3079,3 +3079,13 @@ dialog.my-entry-sheet > a.my-button { display: flex; align-items: center; justif
 .plan-head--my { display: grid; gap: 2px; margin-bottom: 10px; }
 .plan-back { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; color: var(--warm-muted); font-size: 14px; font-weight: 700; text-decoration: none; }
 .plan-back:focus-visible { outline: 2px solid var(--warm-accent-strong); outline-offset: 1px; }
+
+/* 배움·돌봄 첫머리 유형 테스트 입구(2026-12-22). */
+.frontyard-type-entry { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; padding: 14px 14px 14px 12px; border: 1px solid #dfcdf3; border-radius: 16px; background: #f6f0fc; color: #2e253e; text-decoration: none; }
+.frontyard-type-entry:hover { border-color: #b69ad8; }
+.frontyard-type-entry__icon { display: grid; flex: 0 0 auto; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: #573885; color: #fff; }
+.frontyard-type-entry__text { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.frontyard-type-entry__text small { color: #573885; font-size: 12px; font-weight: 750; }
+.frontyard-type-entry__text strong { font-size: 16px; font-weight: 800; word-break: keep-all; }
+.frontyard-type-entry__text span { color: #5d526b; font-size: 13px; line-height: 1.45; word-break: keep-all; }
+.frontyard-type-entry > svg { flex: 0 0 auto; color: #573885; }
