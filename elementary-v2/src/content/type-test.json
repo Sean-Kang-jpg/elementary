@@ -1,0 +1,324 @@
+{
+  "version": "tt-1",
+  "title": "우리 집 오후 유형 테스트",
+  "rules": {
+    "secondaryRatio": 0.7,
+    "tieBreakQuestion": "priority"
+  },
+  "types": [
+    {
+      "code": "multiplex",
+      "name": "원스톱 멀티플렉스형",
+      "summary": "학원이 모인 건물 한 곳에서 오후를 끝내요",
+      "description": "이동은 줄이고, 한 곳에서 2~3개 수업을 이어 들어요.",
+      "exampleLabel": "예시 하루(1학년, 12:50 하교)",
+      "exampleDay": "하교 → 건물 셔틀 → 13:30 영어 → 14:30 수학 → 15:30 미술 → 16:30 귀가 셔틀",
+      "firstCheck": "수업 사이 빈 시간에 아이가 어디서 기다리는지, 귀가 셔틀 시각."
+    },
+    {
+      "code": "taekwondo_hub",
+      "name": "태권도 거점형",
+      "summary": "태권도가 픽업·돌봄·귀가의 중심이에요",
+      "description": "태권도가 학교 앞 픽업부터 다른 학원 이동·귀가까지 맡아요.",
+      "exampleLabel": "예시 하루",
+      "exampleDay": "하교 → 태권도 픽업 → 13:30 태권도 → 14:40 태권도 차량으로 영어 학원 → 16:00 귀가",
+      "firstCheck": "1학년 하교 시각에 픽업이 되는지, 다른 학원까지 데려다주는지."
+    },
+    {
+      "code": "custom_select",
+      "name": "맞춤 셀렉트형",
+      "summary": "라이딩이 되니 아이에게 맞는 곳을 골라 다녀요",
+      "description": "아이에게 맞는 곳이면 거리가 조금 있어도 직접 데려가요.",
+      "exampleLabel": "예시 하루",
+      "exampleDay": "하교 → 13:30 사고력 수학(차량 10분) → 15:00 집 → 16:30 수영",
+      "firstCheck": "라이딩 사이 시간에 어른이 비는 요일이 있는지."
+    },
+    {
+      "code": "school_centered",
+      "name": "학교 중심형",
+      "summary": "방과후·늘봄·돌봄을 먼저 채워요",
+      "description": "방과후·늘봄으로 오후를 채우고, 부족한 칸만 학원으로 메워요.",
+      "exampleLabel": "예시 하루",
+      "exampleDay": "하교 → 13:00 방과후 로봇 → 14:00 늘봄 → 16:00 태권도 → 17:00 귀가",
+      "firstCheck": "방과후 신청 시기와 추첨 여부, 늘봄 끝나는 시각."
+    },
+    {
+      "code": "home_learning",
+      "name": "가정보육·홈러닝형",
+      "summary": "집에서 방문학습·디지털·책으로 배워요",
+      "description": "바깥 수업은 하나 이하, 집에서 정해진 시간에 공부해요.",
+      "exampleLabel": "예시 하루",
+      "exampleDay": "하교 → 13:30 간식·쉼 → 14:30 방문학습 20분 → 15:00 영어 영상 → 16:00 책 읽기",
+      "firstCheck": "집에 함께 있는 어른, 하루 학습 시간의 상한."
+    },
+    {
+      "code": "slow_growth",
+      "name": "여유 성장형",
+      "summary": "놀이·책·쉼과 가족 시간을 먼저 지켜요",
+      "description": "1학년은 학교 적응과 놀이가 먼저라고 생각해요.",
+      "exampleLabel": "예시 하루",
+      "exampleDay": "하교 → 놀이터 → 14:30 간식 → 15:00 책·만들기 → 17:00 가족 산책",
+      "firstCheck": "친구와 놀 수 있는 장소와 시간, 주 1회 하고 싶은 활동 하나."
+    }
+  ],
+  "questions": [
+    {
+      "id": "pickup",
+      "text": "하교 시간에 아이를 데리러 갈 어른이 있나요?",
+      "options": [
+        {
+          "id": "daily",
+          "label": "거의 매일 있어요",
+          "scores": {
+            "slow_growth": 2,
+            "custom_select": 1,
+            "home_learning": 1
+          }
+        },
+        {
+          "id": "some_days",
+          "label": "주 1~2일만 돼요",
+          "scores": {
+            "taekwondo_hub": 1,
+            "school_centered": 1,
+            "multiplex": 1
+          }
+        },
+        {
+          "id": "rarely",
+          "label": "거의 없어요",
+          "scores": {
+            "taekwondo_hub": 2,
+            "school_centered": 2,
+            "multiplex": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ride",
+      "text": "오후에 차로 아이를 태워 다닐 수 있나요?",
+      "options": [
+        {
+          "id": "often",
+          "label": "네, 자주 가능해요",
+          "scores": {
+            "custom_select": 3
+          }
+        },
+        {
+          "id": "sometimes",
+          "label": "가끔만요",
+          "scores": {
+            "multiplex": 1,
+            "taekwondo_hub": 1
+          }
+        },
+        {
+          "id": "walk_or_shuttle",
+          "label": "어려워요. 걷거나 셔틀이에요",
+          "scores": {
+            "multiplex": 2,
+            "taekwondo_hub": 2,
+            "school_centered": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "text": "보통 몇 시쯤 집에 어른이 오나요?",
+      "options": [
+        {
+          "id": "before_three",
+          "label": "오후 3시 전",
+          "scores": {
+            "slow_growth": 2,
+            "home_learning": 1
+          }
+        },
+        {
+          "id": "around_five",
+          "label": "5시쯤",
+          "scores": {
+            "school_centered": 1,
+            "taekwondo_hub": 1,
+            "home_learning": 1
+          }
+        },
+        {
+          "id": "after_six",
+          "label": "6시 이후",
+          "scores": {
+            "taekwondo_hub": 2,
+            "school_centered": 2,
+            "multiplex": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "priority",
+      "text": "1학년 오후에 가장 바라는 건 무엇인가요?",
+      "options": [
+        {
+          "id": "safety",
+          "label": "안전하게 있다가 오는 것",
+          "scores": {
+            "taekwondo_hub": 2,
+            "school_centered": 2
+          }
+        },
+        {
+          "id": "basics",
+          "label": "영어·수학 기초를 잡는 것",
+          "scores": {
+            "multiplex": 1,
+            "custom_select": 2,
+            "home_learning": 1
+          }
+        },
+        {
+          "id": "active_play",
+          "label": "몸을 쓰고 친구와 노는 것",
+          "scores": {
+            "taekwondo_hub": 1,
+            "slow_growth": 2
+          }
+        },
+        {
+          "id": "independence",
+          "label": "스스로 하는 습관",
+          "scores": {
+            "home_learning": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "school_programs",
+      "text": "학교 방과후·늘봄을 쓸 생각이 있나요?",
+      "options": [
+        {
+          "id": "as_much_as_possible",
+          "label": "최대한 쓰고 싶어요",
+          "scores": {
+            "school_centered": 3
+          }
+        },
+        {
+          "id": "one_or_two",
+          "label": "한두 개만요",
+          "scores": {
+            "school_centered": 1,
+            "multiplex": 1
+          }
+        },
+        {
+          "id": "unsure",
+          "label": "잘 모르겠어요",
+          "scores": {}
+        }
+      ]
+    },
+    {
+      "id": "home_study",
+      "text": "집에서 아이 공부를 봐줄 시간이 있나요?",
+      "options": [
+        {
+          "id": "daily",
+          "label": "매일 30분은 돼요",
+          "scores": {
+            "home_learning": 2,
+            "slow_growth": 1
+          }
+        },
+        {
+          "id": "weekends",
+          "label": "주말 정도만요",
+          "scores": {
+            "custom_select": 1,
+            "multiplex": 1
+          }
+        },
+        {
+          "id": "rarely",
+          "label": "거의 없어요",
+          "scores": {
+            "taekwondo_hub": 1,
+            "multiplex": 1,
+            "school_centered": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "child_style",
+      "text": "아이는 어떤 편인가요?",
+      "options": [
+        {
+          "id": "energetic",
+          "label": "에너지가 넘쳐요",
+          "scores": {
+            "taekwondo_hub": 2
+          }
+        },
+        {
+          "id": "slow_to_adjust",
+          "label": "새 곳에 적응이 오래 걸려요",
+          "scores": {
+            "school_centered": 1,
+            "home_learning": 1,
+            "slow_growth": 1
+          }
+        },
+        {
+          "id": "clear_interests",
+          "label": "하고 싶은 게 분명해요",
+          "scores": {
+            "custom_select": 2
+          }
+        },
+        {
+          "id": "tires_easily",
+          "label": "쉽게 지쳐요",
+          "scores": {
+            "slow_growth": 2,
+            "home_learning": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget",
+      "text": "한 달 오후 활동비는 어느 정도로 생각하나요?",
+      "options": [
+        {
+          "id": "low",
+          "label": "가능하면 적게",
+          "scores": {
+            "school_centered": 2,
+            "home_learning": 1,
+            "slow_growth": 1
+          }
+        },
+        {
+          "id": "moderate",
+          "label": "보통 수준",
+          "scores": {
+            "taekwondo_hub": 1,
+            "multiplex": 1
+          }
+        },
+        {
+          "id": "flexible",
+          "label": "필요하면 더 써요",
+          "scores": {
+            "custom_select": 1,
+            "multiplex": 1
+          }
+        }
+      ]
+    }
+  ]
+}
