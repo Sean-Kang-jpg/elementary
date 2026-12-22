@@ -667,9 +667,6 @@ def main() -> None:
             "tables": {table: {k: v for k, v in value.items() if k != "removed_keys"} for table, value in plan["tables"].items()},
             "regions": plan["regions"], "blocked_regions": plan["blocked_regions"],
         }
-        if plan["blocked_regions"]:
-            raise RuntimeError(f"regions would shrink more than {SHRINK_LIMIT:.0%}: {', '.join(plan['blocked_regions'])}")
-
         if not args.apply:
             # Read only: how many rows an apply would upsert (etl_write_diff).
             report["plan"]["rows_to_write"] = {}
@@ -684,6 +681,10 @@ def main() -> None:
                 report["plan"]["changed_columns"][table] = diff.explain_changes(values, keys, live)
                 print(f"{table}: {changed:,} of {len(rows):,} rows new or changed", flush=True)
                 print(json.dumps(report["plan"]["changed_columns"][table], ensure_ascii=False)[:3000], flush=True)
+        if plan["blocked_regions"]:
+            # After the rehearsal's counts, so a blocked rehearsal still says what an apply would write.
+            raise RuntimeError(f"regions would shrink more than {SHRINK_LIMIT:.0%}: {', '.join(plan['blocked_regions'])}")
+        if not args.apply:
             report["result"] = "rehearsed; nothing written"
             return
 
