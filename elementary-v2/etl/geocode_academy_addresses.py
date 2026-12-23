@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date
 from pathlib import Path
 
+from academy_institutions import normalize_address
 from region_registry import load_registry
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -49,7 +50,8 @@ def latest_snapshot() -> Path:
 def select_addresses(rows: list[dict], regions: list[str], sample_per_region: int | None) -> list[dict]:
     grouped = defaultdict(lambda: defaultdict(int))
     for row in rows:
-        address = " ".join((row.get("FA_RDNMA") or "").split())
+        # The marker builder's spelling, so the cache key is the address it looks up.
+        address = normalize_address(row.get("FA_RDNMA") or "")
         if address:
             grouped[row["_region"]][address] += 1
     selected = []

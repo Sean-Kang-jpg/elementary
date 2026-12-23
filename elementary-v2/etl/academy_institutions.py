@@ -28,6 +28,15 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Iterable
 
+try:
+    from region_registry import load_registry
+except ImportError:  # imported as etl.academy_institutions
+    from etl.region_registry import load_registry
+
+
+def canonical_region_address(address: str) -> str:
+    return load_registry().canonicalize_address(address) if address else address
+
 # Same exclusion as build_academy_marker_snapshot.py; kept in step by a test.
 EXCLUDED_REALMS = {"직업기술"}
 ACTIVE_DOJO = "영업/정상"
@@ -37,7 +46,16 @@ SAMPLE = 20
 
 
 def normalize_address(value: str) -> str:
-    return " ".join(str(value or "").split())
+    """One spelling per address: whitespace collapsed, a merged region's prefix rewritten.
+
+    NEIS began writing 광주 and 전남 academies as `전남광주통합특별시 ...` between the
+    2026-12-01 geocoding and the 12-22 rehearsal. The address is the marker's id
+    (its hash) and the geocode cache key, so the new spelling made 3,352 addresses
+    look new and ungeocoded, and 광주·전남 lost 64% of their markers. Rewritten to
+    `광주광역시 ...`/`전라남도 ...` (region_registry, by 시군구) they keep their id
+    and their cached coordinates, and VWorld still reads the old names.
+    """
+    return canonical_region_address(" ".join(str(value or "").split()))
 
 
 def neis_key(row: dict[str, Any]) -> str:

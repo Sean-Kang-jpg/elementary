@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from academy_institutions import normalize_address  # noqa: E402
 from geocode_academy_addresses import RUNTIME_DIR, env_value, geocode, load_cache, write_cache  # noqa: E402
 
 
@@ -40,7 +41,8 @@ def main() -> None:
     )[-1]
 
     addresses: Counter[tuple[str, str]] = Counter(
-        (row["region"], row["road_address"])
+        # The key merge_sports_dojo_markers looks up (merged region prefix rewritten).
+        (row["region"], normalize_address(row["road_address"]))
         for row in json.loads(snapshot.read_text(encoding="utf-8"))
         if row["business_status"] == ACTIVE_STATUS
     )

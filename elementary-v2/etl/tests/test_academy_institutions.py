@@ -21,6 +21,33 @@ def dojo(local_gov, number, name="튼튼태권도", status="영업/정상"):
             "road_address": "서울특별시 강남구 테헤란로 2", "region": "서울특별시", "licensed_on": "2020-01-01"}
 
 
+class MergedRegionAddressTest(unittest.TestCase):
+    """NEIS writes 광주·전남 as 전남광주통합특별시 since December 2026; the marker id and
+    the geocode cache key must stay the pre-merger address."""
+
+    def test_merged_prefix_is_rewritten_by_district(self):
+        import academy_institutions
+        import geocode_academy_addresses
+        import merge_sports_dojo_markers
+        cases = {
+            "전남광주통합특별시  광산구 수등로 280": "광주광역시 광산구 수등로 280",
+            "전남광주통합특별시 동구 금남로 1": "광주광역시 동구 금남로 1",
+            "전남광주통합특별시 강진군 강진읍 중앙로 88": "전라남도 강진군 강진읍 중앙로 88",
+            "전남광주통합특별시 목포시 영산로 1": "전라남도 목포시 영산로 1",
+            "광주광역시 서구 상무대로 1": "광주광역시 서구 상무대로 1",
+            "서울특별시 강남구 선릉로 38": "서울특별시 강남구 선릉로 38",
+            "": "",
+        }
+        for raw, expected in cases.items():
+            self.assertEqual(academy_institutions.normalize_address(raw), expected)
+            self.assertEqual(build_academy_marker_snapshot.normalize_address(raw), expected)
+            self.assertEqual(merge_sports_dojo_markers.normalize_address(raw), expected)
+        rows = [{"FA_RDNMA": "전남광주통합특별시 광산구 수등로 280", "_region": "광주광역시"},
+                {"FA_RDNMA": "광주광역시 광산구 수등로 280", "_region": "광주광역시"}]
+        selected = geocode_academy_addresses.select_addresses(rows, ["광주광역시"], None)
+        self.assertEqual(selected, [{"region": "광주광역시", "address": "광주광역시 광산구 수등로 280", "academy_count": 2}])
+
+
 class BuildEntriesTest(unittest.TestCase):
     def test_same_number_in_two_offices_stays_two_institutions(self):
         entries = build_entries([academy("B10", "3000000001"), academy("J10", "3000000001")], [])

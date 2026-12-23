@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from academy_fees import fee_disclosure
-from academy_institutions import neis_key
+from academy_institutions import neis_key, normalize_address
 from academy_levels import classify_levels
 from academy_subjects import classify
 
@@ -30,10 +30,6 @@ def latest_snapshot() -> Path:
     if not files:
         raise SystemExit("academy snapshot missing")
     return files[-1]
-
-
-def normalize_address(value: str) -> str:
-    return " ".join((value or "").split())
 
 
 def district(row: dict) -> str:
