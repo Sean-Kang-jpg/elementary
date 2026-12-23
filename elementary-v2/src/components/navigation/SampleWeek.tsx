@@ -49,10 +49,10 @@ const LEGEND = [
  * 우리 아이 한 주의 예시(2026-11-03 사용자 요청). 실제 '주간 편집'과 같은 엔진·같은 칸 모양으로 그리되, 누르거나
  * 끌어 옮기는 동작은 없다. 학교를 고르기 전 우리집 일정과 배움·돌봄에서 무엇을 만들게 되는지 보여 준다.
  */
-export default function SampleWeek({ caption }: { caption?: string }) {
-  const days = computeWeek(SAMPLE_ENTRIES, { from: 'dismissal', to: CALENDAR_END })
+export default function SampleWeek({ caption, sampleDay }: { caption?: string; sampleDay?: { weekday: Weekday; entries: ScheduleEntry[] } }) {
+  const days = computeWeek(sampleDay?.entries ?? SAMPLE_ENTRIES, { from: 'dismissal', to: CALENDAR_END }).filter(day => !sampleDay || day.weekday === sampleDay.weekday)
   return (
-    <figure className="sample-week" aria-label="예시 주간 시간표">
+    <figure className={sampleDay ? "sample-week sample-week--day" : "sample-week"} aria-label={sampleDay ? "예시 하루 시간표" : "예시 주간 시간표"}>
       <div className="my-week-section my-week-section--week">
         <div className="my-calendar sample-week__calendar">
           <div className="my-calendar__axis" aria-hidden="true">
@@ -60,18 +60,18 @@ export default function SampleWeek({ caption }: { caption?: string }) {
               {CALENDAR_HOURS.map((hour) => <span key={hour} style={{ top: `${percent(hour * 60)}%` }}>{hour}:00</span>)}
             </div>
           </div>
-          <div className="my-week" role="region" aria-label="요일별 예시 시간표" tabIndex={0}>
+          <div className="my-week" role="region" aria-label={sampleDay ? "하루 일정" : "요일별 예시 시간표"} tabIndex={0}>
             {days.map((day) => (
               <div className="my-week__day" key={day.weekday} data-weekday={day.weekday}>
                 <h4>{DAYS[day.weekday - 1]}요일</h4>
                 <div className="my-week__timeline">
                   {CALENDAR_HOURS.map((hour) => <div className="my-week__hour-line" key={hour} style={{ top: `${percent(hour * 60)}%` }} aria-hidden="true" />)}
-                  {layoutCalendarBlocks([...day.blocks]).map(({ block, from, to, lane, lanes }) => {
+                  {layoutCalendarBlocks([...day.blocks, ...day.candidates]).map(({ block, from, to, lane, lanes }) => {
                     const entry = block.entry
                     return (
                       <div key={entry.id} className={`my-week__entry my-week__entry--${entry.kind}${scheduleKindLabel(entry) === '맞춤형' ? ' my-week__entry--custom' : ''}`}
                         style={{ top: `${percent(from)}%`, height: `${(to - from) / (CALENDAR_END - CALENDAR_START) * 100}%`, left: `calc(${lane / lanes * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)` }}>
-                        <b title={scheduleEntryHeading(entry)}><ScheduleSubjectIcon entry={entry} /><span className="my-entry-title">{shortTitle(entry)}</span></b>
+                        <b title={scheduleEntryHeading(entry)}><ScheduleSubjectIcon entry={entry} /><span className="my-entry-title">{sampleDay ? entry.label : shortTitle(entry)}</span></b>
                         <CompactTime entry={entry} day={day} start={block.start} end={block.end} />
                       </div>
                     )

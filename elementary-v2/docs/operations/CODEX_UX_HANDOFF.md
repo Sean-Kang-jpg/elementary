@@ -10,6 +10,7 @@
 
 | ID | 제목 | 담당 | 브랜치 | 상태 | 갱신일 |
 | --- | --- | --- | --- | --- | --- |
+| B1 | 우리 집 오후 유형 테스트 | C → K | `codex/B1-family-type-test` | review — [PR #32](https://github.com/Sean-Kang-jpg/elementary/pull/32), 로컬 모바일 검증 완료 | 12-09 |
 | PLAN-CHECKS | 완성한 한 주에 '학교에 확인할 것' | C → K | `codex/plan-checks-20261118` | released — 운영 release `b6c92c4`(11-22, 오후 미리보기와 한 묶음). 운영 번들 포함 확인(11-24) | 11-24 |
 | 오후 미리보기·진입 | PR #4 보완과 학교·가이드 연결 | C → K | `codex/afternoon-preview-20261122` | released — PR #5 병합, 운영 release `b6c92c4` (11-22). 운영 HTTP smoke 16 PASS(11-24), 브라우저 단계는 이 PC에서 agent-browser 실행 불가(spawn UNKNOWN)로 미실행 | 11-24 |
 | TT-01 | 한 주 입력 덜어내기·하교 질문·측정 | C(저장·엔진, 소유자 승인) → C(화면) | `codex/TT-01-timetable-screen` | review — 화면 구현·로컬 검증 완료 | 11-25 |
@@ -33,6 +34,14 @@ FNL-00~03(`FUNNEL_RELEASE_20261114.md`), FNL-07(`GUIDE_PLAN_UX_RELEASE_20261115.
 
 
 ## 진행 중 카드
+
+### B1 · 우리 집 오후 유형 테스트
+
+- 브랜치/커밋 — `codex/B1-family-type-test` · `7a8c53c` · [PR #32](https://github.com/Sean-Kang-jpg/elementary/pull/32).
+- 바꾼 파일 — 유형 테스트 화면, 문안·점수·시간표 예시 JSON, 점수기, 시간표·MY 진입 링크, 정적 페이지·PNG, xp-1 GA4 이벤트와 검사.
+- 검증 — Node 24 npm ci, lint·typecheck·fixture build·단위 256개 및 localhost:3001 390px B1 스모크 통과. 스크린샷은 이 작업 트리의 `elementary-v2/.browser-test-profile/type-test-screenshots/`.
+- 다른 점 — Q4까지 동점이면 확정본 유형 순서를 따른다. 주 유형의 하루를 선택한 요일에 담으며, 공개 공유 링크에는 주 유형만 싣는다.
+- Claude 몫 — 병합과 승인된 운영 배포, 공개 경로 확인. 대표님 확인 사항은 공유 이미지 시안과 GA4 맞춤 정의 등록 여부.
 
 ### SW-37 · 정적 홈 두 버튼 클릭 측정
 

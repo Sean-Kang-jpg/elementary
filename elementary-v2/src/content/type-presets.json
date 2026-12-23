@@ -1,0 +1,82 @@
+{
+  "fallbackDismissal": 770,
+  "returnAnswers": {
+    "before_three": 900,
+    "around_five": 1020,
+    "after_six": 1140
+  },
+  "presets": {
+    "multiplex": {
+      "starter": {
+        "care": false,
+        "courses": false
+      },
+      "entries": [
+        { "id": "activity-1", "label": "건물 셔틀", "kind": "personal", "start": "dismissal", "end": 810, "intent": "safety" },
+        { "id": "activity-2", "label": "영어", "kind": "personal", "start": 810, "end": 870, "intent": "basics" },
+        { "id": "activity-3", "label": "수학", "kind": "personal", "start": 870, "end": 930, "intent": "basics" },
+        { "id": "activity-4", "label": "미술", "kind": "personal", "start": 930, "end": 990, "intent": "interest" },
+        { "id": "activity-5", "label": "귀가 셔틀", "kind": "personal", "start": 990, "end": 1010, "intent": "safety" }
+      ]
+    },
+    "taekwondo_hub": {
+      "starter": {
+        "care": false,
+        "courses": false
+      },
+      "entries": [
+        { "id": "activity-1", "label": "태권도 픽업", "kind": "personal", "start": "dismissal", "end": 810, "intent": "safety" },
+        { "id": "activity-2", "label": "태권도", "kind": "personal", "start": 810, "end": 880, "intent": "interest" },
+        { "id": "activity-3", "label": "태권도 차량으로 영어 학원", "kind": "personal", "start": 880, "end": 960, "intent": "safety" },
+        { "id": "activity-4", "label": "귀가", "kind": "personal", "start": 960, "end": 975, "intent": "safety" }
+      ]
+    },
+    "custom_select": {
+      "starter": {
+        "care": false,
+        "courses": false
+      },
+      "entries": [
+        { "id": "activity-1", "label": "사고력 수학(차량 10분)", "kind": "personal", "start": 810, "end": 900, "intent": "basics" },
+        { "id": "activity-2", "label": "집", "kind": "personal", "start": 900, "end": 990, "intent": "free" },
+        { "id": "activity-3", "label": "수영", "kind": "personal", "start": 990, "end": 1040, "intent": "interest" }
+      ]
+    },
+    "school_centered": {
+      "starter": {
+        "care": true,
+        "courses": true
+      },
+      "entries": [
+        { "id": "activity-1", "label": "방과후 로봇", "kind": "afterschool", "start": 780, "end": 840, "intent": "interest" },
+        { "id": "activity-2", "label": "늘봄", "kind": "care", "start": 840, "end": 960, "intent": "safety" },
+        { "id": "activity-3", "label": "태권도", "kind": "personal", "start": 960, "end": 1020, "intent": "interest" },
+        { "id": "activity-4", "label": "귀가", "kind": "personal", "start": 1020, "end": 1035, "intent": "safety" }
+      ]
+    },
+    "home_learning": {
+      "starter": {
+        "care": false,
+        "courses": false
+      },
+      "entries": [
+        { "id": "activity-1", "label": "간식·쉼", "kind": "personal", "start": 810, "end": 870, "intent": "free" },
+        { "id": "activity-2", "label": "방문학습", "kind": "personal", "start": 870, "end": 890, "intent": "basics" },
+        { "id": "activity-3", "label": "영어 영상", "kind": "personal", "start": 900, "end": 930, "intent": "basics" },
+        { "id": "activity-4", "label": "책 읽기", "kind": "personal", "start": 960, "end": 990, "intent": "free" }
+      ]
+    },
+    "slow_growth": {
+      "starter": {
+        "care": false,
+        "courses": false
+      },
+      "entries": [
+        { "id": "activity-1", "label": "놀이터", "kind": "personal", "start": "dismissal", "end": 870, "intent": "free" },
+        { "id": "activity-2", "label": "간식", "kind": "personal", "start": 870, "end": 900, "intent": "free" },
+        { "id": "activity-3", "label": "책·만들기", "kind": "personal", "start": 900, "end": 960, "intent": "free" },
+        { "id": "activity-4", "label": "가족 산책", "kind": "personal", "start": 1020, "end": 1050, "intent": "free" }
+      ]
+    }
+  }
+}

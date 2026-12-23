@@ -1,0 +1,57 @@
+.type-page {
+  --type-ink: #2e253e;
+  --type-muted: #5d526b;
+  --type-line: #e5ddef;
+  --type-accent: #573885;
+  --type-wash: #f2ebfa;
+  background: #faf8fc;
+  color: var(--type-ink);
+}
+
+.type-inner { max-width: 680px; margin-inline: auto; padding: 22px 22px 36px; }
+.type-back { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 650; color: var(--type-accent); }
+.type-card { margin-top: 16px; padding: clamp(18px, 5vw, 34px); border: 1px solid var(--type-line); border-radius: 24px; background: #fff; }
+.type-card h1 { margin: 10px 0 18px; font-size: clamp(28px, 5vw, 40px); line-height: 1.26; letter-spacing: -.045em; word-break: keep-all; font-weight: 780; }
+.type-card h1:focus { outline: none; }
+.type-card h2 { font-weight: 750; font-size: 19px; line-height: 1.45; word-break: keep-all; }
+.type-kicker { font-size: 14px; font-weight: 750; color: var(--type-accent); }
+.type-progress { display: flex; align-items: center; gap: 12px; margin: 12px 0 24px; font-size: 13px; color: var(--type-muted); }
+.type-progress progress { flex: 1; height: 7px; accent-color: var(--type-accent); overflow: hidden; border: 0; border-radius: 9px; background: var(--type-wash); }
+.type-progress progress::-webkit-progress-bar { background: var(--type-wash); }
+.type-progress progress::-webkit-progress-value { background: var(--type-accent); border-radius: 9px; }
+.type-options { display: grid; gap: 9px; }
+.type-options button { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; min-height: 54px; padding: 11px 14px; font-weight: 650; border: 1px solid var(--type-line); border-radius: 13px; }
+.type-options button svg { flex: 0 0 auto; color: var(--type-accent); }
+.type-options button:hover, .type-options button[data-selected] { background: var(--type-wash); border-color: #bba8d7; }
+.type-text-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--type-accent); font-weight: 650; font-size: 14px; }
+.type-quiz .type-text-button { margin-top: 10px; }
+.type-result { border-top: 5px solid var(--type-accent); }
+.type-result h1 { margin-bottom: 5px; }
+.type-secondary { color: var(--type-accent); font-weight: 700; font-size: 18px; }
+.type-summary { margin-top: 10px; line-height: 1.55; font-weight: 680; }
+.type-result dl { margin-top: 18px; }
+.type-result dt { margin-top: 14px; color: var(--type-accent); font-size: 14px; font-weight: 750; }
+.type-result dd { margin: 3px 0 0; font-size: 15px; line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
+.type-result .type-secondary-check { margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: var(--type-wash); }
+.type-secondary-check strong { display: block; font-size: 13px; }
+.type-primary { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; margin-top: 14px; padding: 8px 15px; background: var(--type-accent); border-radius: 12px; color: white; text-align: center; font-weight: 750; }
+.type-primary:disabled { background: #e9e3ef; color: #645972; cursor: not-allowed; }
+.type-example__note, .type-share p, .type-example__notice p { color: var(--type-muted); font-size: 14px; margin-top: 6px; line-height: 1.55; }
+.type-example [aria-label="내 학교 선택"] { margin-top: 12px; min-width: 0; }
+.type-example__school { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 650; }
+.type-example__school button { flex-shrink: 0; }
+.type-days { display: flex; gap: 7px; margin-top: 10px; }
+.type-days button { flex: 1; min-height: 44px; border: 1px solid var(--type-line); border-radius: 10px; }
+.type-days button[aria-pressed="true"] { font-weight: 750; color: var(--type-accent); background: var(--type-wash); border-color: #bba8d7; }
+.type-example .type-primary { width: 100%; }
+.type-example details { margin-top: 12px; border-top: 1px solid var(--type-line); }
+.type-example summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; list-style: none; cursor: pointer; font-size: 14px; font-weight: 650; }
+.type-example summary::-webkit-details-marker { display: none; }
+.type-example details[open] summary svg { transform: rotate(180deg); }
+.type-example .sample-week--day .my-week { grid-template-columns: minmax(0, 1fr); }
+.type-example .sample-week--day .my-week__entry { font-size: 12px; }
+.type-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.type-actions > * { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; padding: 6px 11px; border: 1px solid var(--type-line); border-radius: 10px; color: var(--type-accent); font-weight: 670; font-size: 14px; }
+.type-share input { width: 100%; padding: 8px; border: 1px solid var(--type-line); border-radius: 8px; }
+.type-restart { margin-top: 8px; }
+@media (max-width: 420px) { .type-inner { padding-inline: 14px; padding-top: 12px; } }
