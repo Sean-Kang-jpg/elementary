@@ -21,6 +21,7 @@ import SeekComposer from './SeekComposer'
 import OfferRequest from './OfferRequest'
 import FrontyardPreview from './FrontyardPreview'
 import SchoolNearbyProviders from '../academy/SchoolNearbyProviders'
+import TypeTestEntry from './TypeTestEntry'
 
 interface FrontyardPageProps {
   schoolId: string | null
@@ -138,6 +139,7 @@ export default function FrontyardPage({ schoolId, onSchoolChange, onNavigate }: 
         <p className="frontyard-page__eyebrow">우리 아이의 학교동네</p>
         <h1 id="frontyard-title">필요한 수업과 돌봄을 찾아보세요</h1>
         <p className="content-page__lead">우리 학교 주변 프로그램을 찾고, 원하는 활동이 없다면 직접 요청해 보세요.</p>
+        <TypeTestEntry schoolId={schoolId} />
 
         <div className="frontyard-school">
           <MapPin size={18} aria-hidden="true" />

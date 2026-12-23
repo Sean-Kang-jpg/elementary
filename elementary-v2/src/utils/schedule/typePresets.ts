@@ -24,17 +24,22 @@ export function typeDismissal(weekday: Weekday, saved: readonly ScheduleEntry[],
   return null
 }
 
-export function typePresetEntries(code: TypeCode, weekday: Weekday, dismissal: number): ScheduleEntry[] {
+/** 주변 기관 이름으로 바꾼 칸(typeLocalExample.ts)은 시각이 예시라는 것을 칸에도 남긴다. */
+export const LOCAL_TIME_ASSUMPTION = '예시 시각 · 학원 확인 필요'
+
+export function typePresetEntries(code: TypeCode, weekday: Weekday, dismissal: number,
+  labels: Readonly<Record<string, string>> = {}): ScheduleEntry[] {
   const templates = content.presets[code].entries as readonly Template[]
   const delay = Math.max(0, dismissal - TYPE_DISMISSAL_FALLBACK)
   return templates.flatMap(({ id, label, kind, start, end, intent }) => {
     const from = start === 'dismissal' ? dismissal : start + delay
     const to = Math.min(1439, end + delay)
     if (from >= to) return []
+    const local = labels[id]
     return [{
       id: `type-example:${code}:${weekday}:${id}`,
-      label, kind, weekdays: [weekday], start: from, end: to, intent,
-      evidence: 'estimated', participation: 'considering', timeAssumption: '유형 테스트 예시',
+      label: local ?? label, kind, weekdays: [weekday], start: from, end: to, intent,
+      evidence: 'estimated', participation: 'considering', timeAssumption: local ? LOCAL_TIME_ASSUMPTION : '유형 테스트 예시',
     }]
   })
 }

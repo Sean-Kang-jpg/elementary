@@ -563,14 +563,18 @@ React가 마운트된 뒤 발생한 일반 이벤트에는 `prerender`가 없다
 
 ### 우리 집 오후 유형 테스트 (2026-12-09, B1)
 
-다섯 이벤트 모두 `measurement_version=xp-1`을 보낸다. 질문 ID와 선택지 ID는 `src/content/type-test.json`에서 읽는다. 답변 내용과 점수, 저장된 프로필, 하교 시각은 함께 보내지 않는다.
+여섯 이벤트 모두 `measurement_version=xp-1`을 보낸다. 질문 ID와 선택지 ID는 `src/content/type-test.json`에서 읽는다. 답변 내용과 점수, 저장된 프로필, 하교 시각은 함께 보내지 않는다.
 
 | 이벤트 | 발화 조건 | 속성 |
 | --- | --- | --- |
-| `type_test_start` | 첫 질문이 보일 때 문서당 한 번 | `from` (home·timetable·guide·link·my) |
+| `type_test_start` | 첫 질문이 보일 때 문서당 한 번 | `from` (home·timetable·guide·link·my·frontyard) |
 | `type_test_step` | 선택지를 누를 때 | `step` (질문 ID), `answer` (선택지 ID) |
 | `type_test_complete` | 새 결과를 이 기기의 프로필에 저장한 뒤 | `primary_type`, `secondary_type` (없는 경우 none), `combo` (0/1) |
-| `type_result_apply` | 후보 일정을 실제 추가한 뒤 | `primary_type`, `items` (추가한 칸 수), `school_id` (공개 B숫자 ID) |
+| `type_result_apply` | 후보 일정을 실제 추가한 뒤 | `primary_type` (내 결과), `viewed_type` (담은 예시의 유형, 12-22 추가), `items` (추가한 칸 수), `school_id` (공개 B숫자 ID) |
 | `type_result_share` | 링크 복사, 이미지 저장 또는 기기 공유를 선택할 때 | `primary_type`, `method` (link·image·native) |
+| `type_example_select` | 결과 화면의 여섯 유형 칩 중 지금과 다른 유형을 누를 때(12-22 추가), 또는 테스트 시작 전 여섯 유형 카드를 눌러 예시를 펼칠 때(12-23 추가). 같은 칩을 다시 누르거나 펼친 카드를 접을 때는 보내지 않는다 | `primary_type` (내 결과, 시작 전이면 `none`), `viewed_type` (누른 유형), `own` (내 결과로 돌아오면 1), `has_school` (예시에 학교를 골라 두었으면 1), `stage` (`intro` 시작 전 · `result` 결과 화면) |
 
-GA4 맞춤 측정기준 후보는 `primary_type`, `secondary_type`, `method`, `step`, `answer`이며, 맞춤 측정항목 후보는 `items`다. 기존 정의가 있으면 재사용한다.
+GA4 맞춤 측정기준 후보는 `primary_type`, `secondary_type`, `viewed_type`, `method`, `step`, `answer`이며, 맞춤 측정항목 후보는 `items`다. 기존 정의가 있으면 재사용한다.
+
+12-22 추가: 진입 카드가 배움·돌봄 첫머리로 옮겨 가 `from=frontyard`가 생겼다(우리집 일정 첫 화면의 링크는 뺐고, 우리집 일정 메뉴와 MY 링크는 남겼다).
+예시 하루의 주변 기관 이름·거리·학교 ID는 `type_example_select`에 넣지 않는다. 학교 ID는 기존처럼 `type_result_apply`에만 공개 B숫자 ID로 보낸다.

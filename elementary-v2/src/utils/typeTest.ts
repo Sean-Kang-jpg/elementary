@@ -65,7 +65,7 @@ export function readTypeResult(value: unknown): TypeResult | null {
   return { primary: primary.code, secondary: secondary?.code ?? null }
 }
 
-export type TypeTestSource = 'home' | 'timetable' | 'guide' | 'link' | 'my'
+export type TypeTestSource = 'home' | 'timetable' | 'guide' | 'link' | 'my' | 'frontyard'
 
 export function typeTestPath(source: TypeTestSource, schoolId?: string | null, fresh = false): string {
   const params = new URLSearchParams({ from: source })
