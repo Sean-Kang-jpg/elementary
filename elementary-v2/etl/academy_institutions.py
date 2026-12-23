@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any, Iterable
@@ -172,8 +173,28 @@ def diff_entries(previous: list[dict[str, str]], current: list[dict[str, str]]) 
             "added": [{"key": key, "name": after[key]["name"]} for key in added[:SAMPLE]],
             "removed": [{"key": key, "name": before[key]["name"]} for key in removed[:SAMPLE]],
             "renamed": [{"key": key, "from": before[key]["name"], "to": after[key]["name"]} for key in renamed[:SAMPLE]],
+            # How an address changed, with every digit masked: the spelling, not the place.
+            "moved": [{"key": key, "from": mask_digits(before[key]["road_address"]),
+                       "to": mask_digits(after[key]["road_address"])} for key in moved_sample(moved, after)],
         },
+        "moved_by_region": dict(sorted(Counter(after[key].get("region", "") for key in moved).items())),
     }
+
+
+def moved_sample(moved: list[str], after: dict[str, dict[str, str]], per_region: int = 3) -> list[str]:
+    """A few moved keys from every region, so one region's change is not hidden by another's."""
+    taken: Counter = Counter()
+    sample = []
+    for key in moved:
+        region = after[key].get("region", "")
+        if taken[region] < per_region:
+            taken[region] += 1
+            sample.append(key)
+    return sample
+
+
+def mask_digits(value: str) -> str:
+    return re.sub(r"\d", "#", value or "")
 
 
 def main() -> None:
