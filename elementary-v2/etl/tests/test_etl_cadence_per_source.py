@@ -53,6 +53,54 @@ class ValuesEqualTest(unittest.TestCase):
         self.assertFalse(diff.values_equal("007", "7"))
 
 
+class FloatPrecisionTest(unittest.TestCase):
+    """2026-12-22: a double precision column reads back with 15 significant digits."""
+
+    def test_digits_postgrest_drops_are_not_a_change(self) -> None:
+        self.assertTrue(diff.values_equal(126.84961990208397, 126.849619902084))
+        self.assertTrue(diff.values_equal(37.554413085963034, 37.554413085963))
+        self.assertTrue(diff.values_equal("37.554413085963034", 37.554413085963))
+
+    def test_a_moved_point_still_is(self) -> None:
+        self.assertFalse(diff.values_equal(126.84961990208397, 126.849619902085))
+        self.assertFalse(diff.values_equal(37.5544, 37.5545))
+        # Integers and text are not rounded.
+        self.assertFalse(diff.values_equal(1234567890123456789, 1234567890123456788))
+        self.assertFalse(diff.values_equal("126.84961990208397", "126.849619902084"))
+
+
+class InstitutionOrderTest(unittest.TestCase):
+    A = {"key": "neis:B10-1", "name": "가학원", "subjects": ["math"]}
+    B = {"key": "dojo:2", "name": "나도장", "subjects": ["sports"]}
+
+    def test_same_institutions_in_another_order_are_not_a_change(self) -> None:
+        live = {("X",): {"address_id": "X", "institutions": [self.A, self.B], "longitude": 126.849619902084}}
+        rows = [{"address_id": "X", "institutions": json.dumps([self.B, self.A]), "longitude": 126.84961990208397}]
+        self.assertEqual(diff.changed_rows(rows, ("address_id",), live), [])
+
+    def test_a_changed_or_missing_institution_is(self) -> None:
+        live = {("X",): {"address_id": "X", "institutions": [self.A, self.B]}}
+        changed = [{"address_id": "X", "institutions": [self.B, {**self.A, "levels": ["elem"]}]}]
+        fewer = [{"address_id": "X", "institutions": [self.B]}]
+        twice = [{"address_id": "X", "institutions": [self.A, self.A]}]
+        for rows in (changed, fewer, twice):
+            self.assertEqual(len(diff.changed_rows(rows, ("address_id",), live)), 1)
+        # Order still matters for any other list column.
+        self.assertFalse(diff.column_equal("component_apt_ids", ["A1", "A2"], ["A2", "A1"]))
+
+    def test_explain_changes_names_the_columns(self) -> None:
+        live = {("X",): {"address_id": "X", "institutions": [self.A], "top_subjects": "수학"},
+                ("Y",): {"address_id": "Y", "institutions": [self.A], "top_subjects": "수학"}}
+        rows = [{"address_id": "X", "institutions": [self.A, self.B], "top_subjects": "수학"},
+                {"address_id": "Y", "institutions": [self.A], "top_subjects": "영어"},
+                {"address_id": "Z", "institutions": [], "top_subjects": ""}]
+        report = diff.explain_changes(rows, ("address_id",), live)
+        self.assertEqual(report["missing_live"], 1)
+        self.assertEqual(report["columns"]["institutions"]["rows"], 1)
+        self.assertEqual(report["columns"]["institutions"]["item_fields"], {"(item added)": 1})
+        self.assertEqual(report["columns"]["top_subjects"]["rows"], 1)
+
+
 class ChangedRowsTest(unittest.TestCase):
     def test_keeps_new_and_changed_rows_only(self) -> None:
         live = {

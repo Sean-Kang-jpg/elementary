@@ -90,8 +90,23 @@ def values_equal(built: Any, live: Any) -> bool:
     # One side is a number: compare numerically only when both read as numbers.
     left, right = _number(built), _number(live)
     if left is not None and right is not None:
-        return left == right
+        if left == right:
+            return True
+        # A float has more digits than PostgREST gives back for a double precision
+        # column: 126.84961990208397 is written, 126.849619902084 is read. Rewriting
+        # it stores the same double, so 15 significant digits decide. On 2026-12-22
+        # this alone made 58,000 of 74,000 academy addresses look changed.
+        if isinstance(built, float) or isinstance(live, float):
+            return _float_digits(left) == _float_digits(right)
+        return False
     return str(built) == str(live)
+
+
+FLOAT_DIGITS = 15
+
+
+def _float_digits(number: Decimal) -> str:
+    return f"{float(number):.{FLOAT_DIGITS}g}"
 
 
 # build_operational_masters labels a K-apt value with its snapshot date
@@ -100,7 +115,39 @@ def values_equal(built: Any, live: Any) -> bool:
 DATED_SOURCE = re.compile(r"^kapt_\d{4}_\d{2}_\d{2}$")
 
 
+# Columns holding a list of institutions: the builder sorts them, but an item merged
+# in later (a sports dojo) lands at the end, so the same list can come in another order.
+UNORDERED_LIST_COLUMNS = frozenset({"institutions"})
+
+
+def unordered_equal(built: Any, live: Any) -> bool:
+    """The same items in any order (each list matched item for item with values_equal)."""
+    if isinstance(built, str):
+        try:
+            built = json.loads(built)
+        except ValueError:
+            return False
+    if isinstance(live, str):
+        try:
+            live = json.loads(live)
+        except ValueError:
+            return False
+    if not isinstance(built, list) or not isinstance(live, list) or len(built) != len(live):
+        return False
+    remaining = list(live)
+    for item in built:
+        for index, candidate in enumerate(remaining):
+            if values_equal(item, candidate):
+                del remaining[index]
+                break
+        else:
+            return False
+    return True
+
+
 def column_equal(column: str, built: Any, live: Any) -> bool:
+    if column in UNORDERED_LIST_COLUMNS and not values_equal(built, live):
+        return unordered_equal(built, live)
     if (
         column.endswith("_source")
         and isinstance(built, str) and isinstance(live, str)
@@ -131,6 +178,89 @@ def changed_rows(
         ):
             changed.append(row)
     return changed
+
+
+def explain_changes(
+    rows: Iterable[dict[str, Any]],
+    keys: tuple[str, ...],
+    live: dict[tuple[str, ...], dict[str, Any]],
+    ignore: Iterable[str] = STAMP_COLUMNS,
+    samples: int = 3,
+) -> dict[str, Any]:
+    """Why rows count as changed: per column, how many rows differ there.
+
+    For list columns it also counts the rows whose list holds the same items in
+    another order, and for lists of objects which item fields differ. Read only;
+    the rehearsal report carries it so a large "changed" count can be explained.
+    """
+    skip = set(ignore)
+    missing = 0
+    columns: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        current = live.get(row_identity(row, keys))
+        if current is None:
+            missing += 1
+            continue
+        for column, value in row.items():
+            if column in skip:
+                continue
+            if column in current and column_equal(column, value, current[column]):
+                continue
+            entry = columns.setdefault(column, {"rows": 0, "same_items_other_order": 0, "item_fields": {}, "samples": []})
+            entry["rows"] += 1
+            old = current.get(column)
+            new, old = _decoded(value), _decoded(old)
+            if isinstance(new, list) and isinstance(old, list):
+                if _same_items(new, old):
+                    entry["same_items_other_order"] += 1
+                for field in _differing_item_fields(new, old):
+                    entry["item_fields"][field] = entry["item_fields"].get(field, 0) + 1
+            if len(entry["samples"]) < samples:
+                entry["samples"].append({
+                    "key": list(row_identity(row, keys)),
+                    "built": json.dumps(new, ensure_ascii=False, sort_keys=True, default=str)[:400],
+                    "live": json.dumps(old, ensure_ascii=False, sort_keys=True, default=str)[:400],
+                })
+    return {"missing_live": missing, "columns": dict(sorted(columns.items(), key=lambda item: -item[1]["rows"]))}
+
+
+def _decoded(value: Any) -> Any:
+    if isinstance(value, str) and value[:1] in "[{":
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def _same_items(new: list, old: list) -> bool:
+    return sorted(map(_canonical, new)) == sorted(map(_canonical, old))
+
+
+def _differing_item_fields(new: list, old: list) -> set[str]:
+    """Fields that differ between items matched by "key" (or "name"), plus added/removed."""
+    def index(items: list) -> dict[str, dict]:
+        found = {}
+        for item in items:
+            if isinstance(item, dict):
+                found[str(item.get("key") or item.get("name"))] = item
+        return found
+    left, right = index(new), index(old)
+    fields = set()
+    if left.keys() - right.keys():
+        fields.add("(item added)")
+    if right.keys() - left.keys():
+        fields.add("(item removed)")
+    for identity in left.keys() & right.keys():
+        a, b = left[identity], right[identity]
+        for field in a.keys() | b.keys():
+            if field not in a or field not in b or not values_equal(a[field], b[field]):
+                fields.add(field)
+    return fields
 
 
 def compared_columns(rows: list[dict[str, Any]], ignore: Iterable[str] = STAMP_COLUMNS) -> list[str]:

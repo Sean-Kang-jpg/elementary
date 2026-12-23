@@ -50,6 +50,28 @@ class CollectInstructionTest(unittest.TestCase):
 
 
 
+class RestoreDojoCopyTest(unittest.TestCase):
+    """An apply refuses a sports-dojo copy over ten days old; a rehearsal (writes nothing) may use it."""
+
+    def restore(self, allow_stale):
+        old = (date.today() - timedelta(days=21)).isoformat()
+        objects = {
+            run_academy_refresh.DOJO_OBJECT: gzip.compress(b"[]"),
+            run_academy_refresh.DOJO_PROFILE_OBJECT: gzip.compress(json.dumps({"generated_at": old}).encode()),
+        }
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(run_academy_refresh, "DOJO_DIR", Path(folder)), \
+                mock.patch.object(run_academy_refresh, "storage_get", side_effect=lambda _u, _k, name: objects.get(name)):
+            return run_academy_refresh.restore_dojo_copy("u", "k", "20261222", allow_stale=allow_stale)
+
+    def test_apply_refuses_a_stale_copy(self):
+        with self.assertRaisesRegex(RuntimeError, "stale"):
+            self.restore(False)
+
+    def test_rehearsal_uses_it_and_says_so(self):
+        self.assertIn("stale, rehearsal only", self.restore(True))
+
+
 class CollectShuttleTest(unittest.TestCase):
     """The shuttle badge is optional: a failed collection falls back to a copy up to 40 days old, or is left out."""
 

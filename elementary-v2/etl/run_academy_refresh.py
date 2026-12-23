@@ -416,20 +416,24 @@ def archive_sources(url: str, key: str, run_id: str, sources: list[tuple[str, Pa
     recurring.archive_snapshots(url, key, run_id, manifest)
 
 
-def restore_dojo_copy(url: str, key: str, stamp: str) -> str:
-    """The sports-dojo snapshot the --geocode-only task stored, under today's names."""
+def restore_dojo_copy(url: str, key: str, stamp: str, allow_stale: bool = False) -> str:
+    """The sports-dojo snapshot the --geocode-only task stored, under today's names.
+
+    A rehearsal writes nothing, so it may use an older copy (allow_stale) and still
+    report the rest of the plan; an apply refuses a copy over ten days old."""
     body, profile = storage_get(url, key, DOJO_OBJECT), storage_get(url, key, DOJO_PROFILE_OBJECT)
     if body is None or profile is None:
         raise RuntimeError("sports-dojo collection failed and Storage holds no copy")
     profile_data = json.loads(gzip.decompress(profile))
     collected = str(profile_data.get("generated_at", ""))[:10]
-    if not collected or date.fromisoformat(collected) < date.today() - timedelta(days=10):
+    stale = not collected or date.fromisoformat(collected) < date.today() - timedelta(days=10)
+    if stale and not allow_stale:
         raise RuntimeError(f"sports-dojo collection failed and the stored copy is stale ({collected or 'undated'})")
     DOJO_DIR.mkdir(parents=True, exist_ok=True)
     (DOJO_DIR / f"sports_dojo_nationwide_{stamp}.json").write_bytes(gzip.decompress(body))
     (DOJO_DIR / f"sports_dojo_nationwide_profile_{stamp}.json").write_bytes(gzip.decompress(profile))
-    print(f"sports-dojo collection failed; using the stored copy from {collected}")
-    return f"storage copy from {collected}"
+    print(f"sports-dojo collection failed; using the stored copy from {collected}{' (stale, rehearsal only)' if stale else ''}")
+    return f"storage copy from {collected}{' (stale, rehearsal only)' if stale else ''}"
 
 
 def collect_instruction(url: str, key: str, stamp: str, reuse_sources: bool) -> tuple[Path | None, str]:
@@ -617,7 +621,7 @@ def main() -> None:
             try:
                 run_step("etl/collect_sports_dojo_snapshot.py", "--all-production")
             except subprocess.CalledProcessError:
-                dojo_source = restore_dojo_copy(url, key, stamp)
+                dojo_source = restore_dojo_copy(url, key, stamp, allow_stale=not args.apply)
         dojo_profile = json.loads((DOJO_DIR / f"sports_dojo_nationwide_profile_{stamp}.json").read_text(encoding="utf-8"))
         active_dojos = int(dojo_profile["active_rows"])
         report["dojos"] = {"active": active_dojos, "baseline": previous_dojos, "source": dojo_source}
@@ -667,16 +671,26 @@ def main() -> None:
             "tables": {table: {k: v for k, v in value.items() if k != "removed_keys"} for table, value in plan["tables"].items()},
             "regions": plan["regions"], "blocked_regions": plan["blocked_regions"],
         }
-        if plan["blocked_regions"]:
-            raise RuntimeError(f"regions would shrink more than {SHRINK_LIMIT:.0%}: {', '.join(plan['blocked_regions'])}")
-
         if not args.apply:
             # Read only: how many rows an apply would upsert (etl_write_diff).
             report["plan"]["rows_to_write"] = {}
+            report["plan"]["changed_columns"] = {}
             for table, rows in build.items():
-                changed = len(changed_only(url, key, table, list(rows.values())))
+                values = list(rows.values())
+                keys = TABLES[table]
+                live = diff.fetch_live_rows(lambda path: rest(url, key, "GET", path), table, keys,
+                                            diff.compared_columns(values))
+                changed = len(diff.changed_rows(values, keys, live))
                 report["plan"]["rows_to_write"][table] = [changed, len(rows)]
+                report["plan"]["changed_columns"][table] = diff.explain_changes(values, keys, live)
                 print(f"{table}: {changed:,} of {len(rows):,} rows new or changed", flush=True)
+                columns = report["plan"]["changed_columns"][table]["columns"]
+                print("  differing columns: " + (", ".join(f"{name} {entry['rows']:,}" for name, entry in columns.items()) or "none"),
+                      flush=True)
+        if plan["blocked_regions"]:
+            # After the rehearsal's counts, so a blocked rehearsal still says what an apply would write.
+            raise RuntimeError(f"regions would shrink more than {SHRINK_LIMIT:.0%}: {', '.join(plan['blocked_regions'])}")
+        if not args.apply:
             report["result"] = "rehearsed; nothing written"
             return
 
