@@ -96,8 +96,15 @@ def main() -> None:
             grouped[address].append(row)
 
     markers = []
+    raw_spelling_hits = 0
     for address, rows in grouped.items():
         geocode = geocodes.get(address, {})
+        if geocode.get("status") != "matched":
+            # A cache written before the address rule (2026-12) may hold the source spelling.
+            raw = " ".join((rows[0].get("FA_RDNMA") or "").split())
+            if raw != address and geocodes.get(raw, {}).get("status") == "matched":
+                geocode = geocodes[raw]
+                raw_spelling_hits += 1
         institution_types = Counter(row.get("ACA_INSTI_SC_NM") or "미상" for row in rows)
         realms = Counter(row.get("REALM_SC_NM") or "미상" for row in rows)
         subjects = Counter(
@@ -139,6 +146,11 @@ def main() -> None:
         "geocoded_markers": status_counts["matched"],
         "geocode_coverage": round(status_counts["matched"] / len(markers), 4),
         "geocode_statuses": dict(status_counts),
+        "geocoded_by_source_spelling": raw_spelling_hits,
+        "geocode_statuses_by_region": {
+            region: dict(Counter(row["geocode_status"] for row in markers if row["region"] == region))
+            for region in sorted({row["region"] for row in markers})
+        },
         "institutions_per_marker": round(len(academies) / len(markers), 2),
         "output": output.name,
     }
