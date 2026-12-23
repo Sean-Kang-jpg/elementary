@@ -20,6 +20,7 @@ export async function smokeTypeTest({ baseUrl, projectRoot, run, waitFor, assert
   const profile = "JSON.parse(localStorage.getItem('wherecho:profile-v1'))"
   const plan = "JSON.parse(localStorage.getItem('elementary-schedule-plans-v1')).plans[0]"
   const event = name => `window.__ANALYTICS_LOG__.filter(e => e.event === '${name}')`
+  const chipEvent = `window.__ANALYTICS_LOG__.filter(e => e.event === 'type_example_select' && e.params.stage === 'result')`
   const testPath = '/type/?from=frontyard&start=1'
   const demo = {
     schoolId: 'B900000004', schoolName: '예시초등학교', entryYear: 2027, updatedAt: '2026-12-09T00:00:00Z',
@@ -36,6 +37,17 @@ export async function smokeTypeTest({ baseUrl, projectRoot, run, waitFor, assert
   assertPage(`${event('type_test_start')}[0]?.params.from === 'frontyard' && document.querySelector('.type-back')?.textContent.includes('배움·돌봄')
     && document.querySelector('.app-gnb [aria-current=page]')?.textContent === '배움·돌봄'`, 'B1 entry from 배움·돌봄 keeps its tab and back link')
   screenshot('01-question.png')
+  assertPage(`document.querySelectorAll('.type-intro__grid button[data-type]').length === 6
+    && [...document.querySelectorAll('.type-intro__grid small')].every(e => e.textContent.length > 5)`, 'B1 shows all six types with a one-line summary before the quiz')
+  click('.type-intro__grid button[data-type=taekwondo_hub]')
+  await waitFor("document.querySelector('#type-intro-preview .type-example h2')?.textContent === '태권도 거점형 예시 하루'", 'B1 intro card opens the same example component')
+  assertPage(`${event('type_example_select')}[0]?.params.stage === 'intro' && ${event('type_example_select')}[0]?.params.primary_type === 'none'
+    && document.querySelector('#type-intro-preview .type-example__badge')?.textContent === '미리보기' && document.querySelector('progress')?.value === 1
+    && document.querySelector('.type-page').scrollWidth === innerWidth`, 'B1 intro preview is measured and keeps the quiz on question 1')
+  evalPage("document.querySelector('.type-intro').scrollIntoView(); true")
+  screenshot('01b-intro-preview.png')
+  click('#type-intro-preview > .type-text-button')
+  assertPage("!document.querySelector('#type-intro-preview')", 'B1 intro preview closes')
   const choices = [1, 1, 1, 1, 1, 1, 1, 3]
   for (const [index, choice] of choices.entries()) {
     await waitFor(`document.querySelector('progress')?.value === ${index + 1}`, `B1 question ${index + 1}`)
@@ -76,8 +88,8 @@ export async function smokeTypeTest({ baseUrl, projectRoot, run, waitFor, assert
   assertPage(`${plan}.entries.length === 5 && ${event('type_result_apply')}.length === 2`, 'B1 duplicate apply leaves entries and measurement unchanged')
   click('.type-chips button[data-type=multiplex]')
   await waitFor("document.querySelector('.type-example h2')?.textContent === '원스톱 멀티플렉스형 예시 하루' && [...document.querySelectorAll('.type-local li strong')].map(e => e.textContent).join() === 'QA영어학원,QA수학학원,QA미술학원'", 'B1 multiplex example uses the nearest building with several institutions')
-  assertPage(`${event('type_example_select')}[0]?.params.viewed_type === 'multiplex' && ${event('type_example_select')}[0]?.params.primary_type === 'school_centered'
-    && ${event('type_example_select')}[0]?.params.has_school === 1 && document.querySelector('.type-detail h2')?.textContent.includes('원스톱 멀티플렉스형')`, 'B1 type chips switch the example and are measured')
+  assertPage(`${chipEvent}[0]?.params.viewed_type === 'multiplex' && ${chipEvent}[0]?.params.primary_type === 'school_centered'
+    && ${chipEvent}[0]?.params.has_school === 1 && document.querySelector('.type-detail h2')?.textContent.includes('원스톱 멀티플렉스형')`, 'B1 type chips switch the example and are measured')
   evalPage("document.querySelector('.type-chips').scrollIntoView(); true")
   screenshot('05-multiplex.png')
   click('.type-chips button[data-type=taekwondo_hub]')
@@ -89,7 +101,7 @@ export async function smokeTypeTest({ baseUrl, projectRoot, run, waitFor, assert
   click('.type-chips button[data-type=home_learning]')
   await waitFor("document.querySelector('.type-local__note')?.textContent.includes('주변 기관을 넣지 않았어요')", 'B1 home learning keeps the default example and says so')
   click('.type-chips button[data-type=school_centered]')
-  assertPage(`${event('type_example_select')}.length === 4`, 'B1 every chip change is measured once')
+  assertPage(`${chipEvent}.length === 4`, 'B1 every chip change is measured once')
   click('.type-share button')
   assertPage(`${event('type_result_share')}[0]?.params.method === 'link'`, 'B1 link action is measured')
   click('.type-example__notice a')

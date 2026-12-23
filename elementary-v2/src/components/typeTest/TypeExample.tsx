@@ -139,7 +139,7 @@ export default function TypeExample({ primary, code, schoolId, onSchoolChange, e
   }
 
   return <section className="type-card type-example" aria-labelledby="type-example-title" data-type={code}>
-    <p className="type-example__badge">{code === primary ? '내 결과' : '골라 본 유형'}</p>
+    <p className="type-example__badge">{code === primary ? '내 결과' : primary ? '골라 본 유형' : '미리보기'}</p>
     <h2 id="type-example-title">{typeName} 예시 하루</h2>
     {!schoolId && <p className="type-example__note type-example__lead">학교를 먼저 골라 주세요. 그 학교 하교 시각과 주변 공개자료 기관으로 예시를 바꿔 보여 드려요.</p>}
     {(!schoolId || selectionOpen) && <SchoolSelection

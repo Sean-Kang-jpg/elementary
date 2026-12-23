@@ -10,6 +10,7 @@ import { trackTypeExampleSelect, trackTypeResultShare, trackTypeTestComplete, tr
 import TypeHero from './TypeHero'
 import { frontyardPath, timetablePath } from '../../utils/urlState'
 import TypeExample from './TypeExample'
+import TypeIntro from './TypeIntro'
 import './type-test.css'
 
 const sourceFrom = (value: string | null): TypeTestSource =>
@@ -71,6 +72,8 @@ export default function TypeTestPage() {
   const [step, setStep] = useState(0)
   const [saveFailed, setSaveFailed] = useState(false)
   const [viewing, setViewing] = useState<TypeCode | null>(null)
+  // 테스트 시작 전 미리 펼쳐 본 유형.
+  const [previewing, setPreviewing] = useState<TypeCode | null>(null)
   const [exampleSchool, setExampleSchool] = useState(schoolId)
   const completing = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -86,6 +89,14 @@ export default function TypeTestPage() {
     if (!primary || code === viewed?.code) return
     setViewing(code)
     trackTypeExampleSelect(primary.code, code, Boolean(exampleSchool))
+  }
+  const togglePreview = (code: TypeCode) => {
+    if (previewing === code) {
+      setPreviewing(null)
+      return
+    }
+    setPreviewing(code)
+    trackTypeExampleSelect(null, code, Boolean(exampleSchool), 'intro')
   }
   const returnStep = typeTest.questions.findIndex(item => item.id === 'return')
   const title = shared ? shared.name : typeTest.title
@@ -132,6 +143,7 @@ export default function TypeTestPage() {
   const restart = () => {
     completing.current = false
     setViewing(null)
+    setPreviewing(null)
     setAnswers([])
     setStep(0)
     setResult(null)
@@ -148,6 +160,12 @@ export default function TypeTestPage() {
         <a className="type-back" href={back.href}>
           <ArrowLeft size={16} aria-hidden="true" /> {back.label}
         </a>
+        {question && step === 0 && <TypeIntro open={previewing} onToggle={togglePreview} />}
+        {question && step === 0 && previewing && <div id="type-intro-preview">
+          <TypeExample primary={null} code={previewing} schoolId={exampleSchool} onSchoolChange={setExampleSchool}
+            entryYear={readProfile().entryYear} returnAt={null} />
+          <button type="button" className="type-text-button" onClick={() => setPreviewing(null)}>미리보기 닫고 테스트 하기</button>
+        </div>}
         {question && <div className="type-card type-quiz">
           <p className="type-kicker">{typeTest.title}</p>
           <div className="type-progress">

@@ -3,7 +3,7 @@ import { Building2, Bus, Car, House, School, Sprout, type LucideIcon } from 'luc
 import type { TypeCode } from '../../utils/typeTest'
 
 /** 유형마다 하나의 그림. 공유 카드(scripts/build-type-cards.py)와 같은 연한 파랑 계열로 그린다. */
-const ICONS: Record<TypeCode, LucideIcon> = {
+export const TYPE_ICONS: Record<TypeCode, LucideIcon> = {
   multiplex: Building2,
   taekwondo_hub: Bus,
   custom_select: Car,
@@ -13,7 +13,7 @@ const ICONS: Record<TypeCode, LucideIcon> = {
 }
 
 export default function TypeHero({ code, kicker, children }: { code: TypeCode; kicker: string; children: ReactNode }) {
-  const Icon = ICONS[code]
+  const Icon = TYPE_ICONS[code]
   return <div className="type-hero" data-type={code}>
     <div className="type-hero__card">
       <p className="type-hero__brand">어디초 · {kicker}</p>

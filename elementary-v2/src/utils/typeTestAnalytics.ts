@@ -28,9 +28,14 @@ export function trackTypeResultApply(primary: TypeCode | null, viewed: TypeCode,
   emit('type_result_apply', { primary_type: primary ?? 'none', viewed_type: viewed, items, ...publicSchool(schoolId) })
 }
 
-/** 결과 화면에서 여섯 유형 칩 중 하나를 눌러 그 유형 예시로 바꿀 때. 같은 유형을 다시 누르면 보내지 않는다. */
-export function trackTypeExampleSelect(primary: TypeCode, viewed: TypeCode, hasSchool: boolean) {
-  emit('type_example_select', { primary_type: primary, viewed_type: viewed, own: viewed === primary ? 1 : 0, has_school: hasSchool ? 1 : 0 })
+/**
+ * 여섯 유형 중 하나를 눌러 그 유형 예시를 볼 때. 같은 유형을 다시 누르면 보내지 않는다.
+ * stage=result는 결과 화면 칩, stage=intro는 테스트 시작 전 미리보기(내 결과가 없어 primary_type=none).
+ */
+export function trackTypeExampleSelect(primary: TypeCode | null, viewed: TypeCode, hasSchool: boolean, stage: 'intro' | 'result' = 'result') {
+  emit('type_example_select', {
+    primary_type: primary ?? 'none', viewed_type: viewed, own: viewed === primary ? 1 : 0, has_school: hasSchool ? 1 : 0, stage,
+  })
 }
 
 export function trackTypeResultShare(primary: TypeCode, method: 'link' | 'image' | 'native') {
