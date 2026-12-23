@@ -11,6 +11,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+try:
+    from region_registry import load_registry
+except ImportError:  # imported as etl.merge_sports_dojo_markers
+    from etl.region_registry import load_registry
+
 
 BASE_DIR = Path(__file__).resolve().parent
 ACADEMY_DIR = BASE_DIR / "runtime" / "academy"
@@ -20,7 +25,11 @@ ACTIVE_INSTRUCTION = "정상운영"
 
 
 def normalize_address(value: str) -> str:
-    return " ".join(str(value or "").split())
+    """Same rule as academy_institutions.normalize_address: a merged region's prefix
+    (`전남광주통합특별시`) is rewritten, so a dojo and an academy at one building share
+    one address id whichever spelling their source uses."""
+    text = " ".join(str(value or "").split())
+    return load_registry().canonicalize_address(text) if text else text
 
 
 def parse_object(value: str) -> dict[str, int]:

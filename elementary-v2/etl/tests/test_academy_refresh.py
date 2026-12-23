@@ -43,7 +43,7 @@ class CollectInstructionTest(unittest.TestCase):
         self.assertEqual(self.run_failed_collection(recent), (True, f"storage copy from {recent}"))
 
     def test_stale_copy_is_not_used(self):
-        old = (date.today() - timedelta(days=30)).isoformat()
+        old = (date.today() - timedelta(days=run_academy_refresh.DOJO_MAX_AGE_DAYS + 1)).isoformat()
         path, source = self.run_failed_collection(old)
         self.assertIsNone(path)
         self.assertIn("stale", source)
@@ -51,10 +51,12 @@ class CollectInstructionTest(unittest.TestCase):
 
 
 class RestoreDojoCopyTest(unittest.TestCase):
-    """An apply refuses a sports-dojo copy over ten days old; a rehearsal (writes nothing) may use it."""
+    """An apply takes a copy up to DOJO_MAX_AGE_DAYS old (the 1st's copy on a later Monday)
+    and refuses an older one; a rehearsal (writes nothing) may use either."""
 
-    def restore(self, allow_stale):
-        old = (date.today() - timedelta(days=21)).isoformat()
+    def restore(self, allow_stale, age_days=None):
+        age = run_academy_refresh.DOJO_MAX_AGE_DAYS + 1 if age_days is None else age_days
+        old = (date.today() - timedelta(days=age)).isoformat()
         objects = {
             run_academy_refresh.DOJO_OBJECT: gzip.compress(b"[]"),
             run_academy_refresh.DOJO_PROFILE_OBJECT: gzip.compress(json.dumps({"generated_at": old}).encode()),
@@ -63,6 +65,10 @@ class RestoreDojoCopyTest(unittest.TestCase):
                 mock.patch.object(run_academy_refresh, "DOJO_DIR", Path(folder)), \
                 mock.patch.object(run_academy_refresh, "storage_get", side_effect=lambda _u, _k, name: objects.get(name)):
             return run_academy_refresh.restore_dojo_copy("u", "k", "20261222", allow_stale=allow_stale)
+
+    def test_apply_takes_the_copy_from_the_first_three_weeks_later(self):
+        self.assertEqual(self.restore(False, age_days=21),
+                         f"storage copy from {(date.today() - timedelta(days=21)).isoformat()}")
 
     def test_apply_refuses_a_stale_copy(self):
         with self.assertRaisesRegex(RuntimeError, "stale"):

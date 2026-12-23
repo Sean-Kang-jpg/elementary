@@ -104,7 +104,12 @@ def fetch_page(
                 root = ET.fromstring(response.read().decode("utf-8"))
             break
         except HTTPError as exc:
-            if exc.code not in {429, 500, 502, 503, 504} or last:
+            if exc.code == 429:
+                # data.go.kr's per-day call quota: it does not come back within minutes,
+                # so stop and let the caller use the stored copy (2026-12-22: four
+                # same-day runs of ~330 pages each used it up).
+                raise RuntimeError("sports-dojo API HTTP 429 (daily call quota used up)") from None
+            if exc.code not in {500, 502, 503, 504} or last:
                 raise RuntimeError(f"sports-dojo API HTTP {exc.code}") from None
             time.sleep(min(60, 2 ** (attempt + 1)))
         except (URLError, TimeoutError, ConnectionError) as exc:
@@ -116,7 +121,7 @@ def fetch_page(
     if root is None:
         raise RuntimeError("sports-dojo API exhausted retries")
     header_node = root.find("header")
-    header = {child.tag: child.text or "" for child in header_node or []}
+    header = {child.tag: child.text or "" for child in (header_node if header_node is not None else [])}
     if str(header.get("resultCode", "00")) not in {"0", "00"}:
         raise RuntimeError(f"sports-dojo API failed: {header}")
     body_node = root.find("body")

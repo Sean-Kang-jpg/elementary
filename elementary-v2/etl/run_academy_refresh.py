@@ -83,6 +83,13 @@ SHUTTLE_OBJECT = "shuttle_registration.xlsx.gz"
 SHUTTLE_METADATA_OBJECT = "shuttle_registration_metadata.json.gz"
 # Registrations change slowly; a copy from last month beats a month without the badge.
 SHUTTLE_MAX_AGE_DAYS = 40
+# The Windows task stores a sports-dojo and 체육교습업 copy on the 1st. A Monday catch-up
+# run can come weeks later, and data.go.kr's daily quota (HTTP 429) or a stalled gateway
+# can stop the runner's own collection: on 2026-12-22 four of five tries failed, and
+# with a 10-day limit the 12-01 copy no longer counted, so an apply could not run at
+# all. Permits change slowly (16,657 -> 16,663 active in three weeks), and the shrink
+# check still compares the copy with the last applied run.
+DOJO_MAX_AGE_DAYS = 40
 # Per-institution list (academy_institutions.py): one copy per applied month, and
 # "latest" as the next run's baseline. Written only after a successful apply.
 INSTITUTIONS_LATEST = "institutions/latest.csv.gz"
@@ -420,13 +427,13 @@ def restore_dojo_copy(url: str, key: str, stamp: str, allow_stale: bool = False)
     """The sports-dojo snapshot the --geocode-only task stored, under today's names.
 
     A rehearsal writes nothing, so it may use an older copy (allow_stale) and still
-    report the rest of the plan; an apply refuses a copy over ten days old."""
+    report the rest of the plan; an apply refuses a copy over DOJO_MAX_AGE_DAYS old."""
     body, profile = storage_get(url, key, DOJO_OBJECT), storage_get(url, key, DOJO_PROFILE_OBJECT)
     if body is None or profile is None:
         raise RuntimeError("sports-dojo collection failed and Storage holds no copy")
     profile_data = json.loads(gzip.decompress(profile))
     collected = str(profile_data.get("generated_at", ""))[:10]
-    stale = not collected or date.fromisoformat(collected) < date.today() - timedelta(days=10)
+    stale = not collected or date.fromisoformat(collected) < date.today() - timedelta(days=DOJO_MAX_AGE_DAYS)
     if stale and not allow_stale:
         raise RuntimeError(f"sports-dojo collection failed and the stored copy is stale ({collected or 'undated'})")
     DOJO_DIR.mkdir(parents=True, exist_ok=True)
@@ -452,7 +459,7 @@ def collect_instruction(url: str, key: str, stamp: str, reuse_sources: bool) -> 
     if body is None or stored_profile is None:
         return None, "collection failed; no stored copy"
     collected = str(json.loads(gzip.decompress(stored_profile)).get("generated_at", ""))[:10]
-    if not collected or date.fromisoformat(collected) < date.today() - timedelta(days=10):
+    if not collected or date.fromisoformat(collected) < date.today() - timedelta(days=DOJO_MAX_AGE_DAYS):
         return None, f"collection failed; stored copy is stale ({collected or 'undated'})"
     INSTRUCTION_DIR.mkdir(parents=True, exist_ok=True)
     snapshot.write_bytes(gzip.decompress(body))

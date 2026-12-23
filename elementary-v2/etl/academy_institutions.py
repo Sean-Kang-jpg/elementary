@@ -24,9 +24,19 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any, Iterable
+
+try:
+    from region_registry import load_registry
+except ImportError:  # imported as etl.academy_institutions
+    from etl.region_registry import load_registry
+
+
+def canonical_region_address(address: str) -> str:
+    return load_registry().canonicalize_address(address) if address else address
 
 # Same exclusion as build_academy_marker_snapshot.py; kept in step by a test.
 EXCLUDED_REALMS = {"직업기술"}
@@ -37,7 +47,16 @@ SAMPLE = 20
 
 
 def normalize_address(value: str) -> str:
-    return " ".join(str(value or "").split())
+    """One spelling per address: whitespace collapsed, a merged region's prefix rewritten.
+
+    NEIS began writing 광주 and 전남 academies as `전남광주통합특별시 ...` between the
+    2026-12-01 geocoding and the 12-22 rehearsal. The address is the marker's id
+    (its hash) and the geocode cache key, so the new spelling made 3,352 addresses
+    look new and ungeocoded, and 광주·전남 lost 64% of their markers. Rewritten to
+    `광주광역시 ...`/`전라남도 ...` (region_registry, by 시군구) they keep their id
+    and their cached coordinates, and VWorld still reads the old names.
+    """
+    return canonical_region_address(" ".join(str(value or "").split()))
 
 
 def neis_key(row: dict[str, Any]) -> str:
@@ -154,8 +173,28 @@ def diff_entries(previous: list[dict[str, str]], current: list[dict[str, str]]) 
             "added": [{"key": key, "name": after[key]["name"]} for key in added[:SAMPLE]],
             "removed": [{"key": key, "name": before[key]["name"]} for key in removed[:SAMPLE]],
             "renamed": [{"key": key, "from": before[key]["name"], "to": after[key]["name"]} for key in renamed[:SAMPLE]],
+            # How an address changed, with every digit masked: the spelling, not the place.
+            "moved": [{"key": key, "from": mask_digits(before[key]["road_address"]),
+                       "to": mask_digits(after[key]["road_address"])} for key in moved_sample(moved, after)],
         },
+        "moved_by_region": dict(sorted(Counter(after[key].get("region", "") for key in moved).items())),
     }
+
+
+def moved_sample(moved: list[str], after: dict[str, dict[str, str]], per_region: int = 3) -> list[str]:
+    """A few moved keys from every region, so one region's change is not hidden by another's."""
+    taken: Counter = Counter()
+    sample = []
+    for key in moved:
+        region = after[key].get("region", "")
+        if taken[region] < per_region:
+            taken[region] += 1
+            sample.append(key)
+    return sample
+
+
+def mask_digits(value: str) -> str:
+    return re.sub(r"\d", "#", value or "")
 
 
 def main() -> None:
